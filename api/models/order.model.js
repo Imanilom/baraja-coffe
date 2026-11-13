@@ -349,6 +349,11 @@ const OrderSchema = new mongoose.Schema({
     type: String,
     enum: ['Cash', 'cash', 'Card', 'QRIS', 'E-Wallet', 'Debit', 'Bank Transfer', 'No Payment'],
   },
+  paymentStatus: { type: String },
+  payment_ids: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Payment'
+  }],
 
   // ========== PARTIAL PAYMENTS TRACKING ==========
   partialPayments: [{

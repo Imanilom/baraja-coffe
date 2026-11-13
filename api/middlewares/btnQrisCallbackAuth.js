@@ -73,7 +73,7 @@ export function btnQrisCallbackAuth(req, res, next) {
   const externalId = req.get('x-external-id') || '';
   const channelId = req.get('channel-id') || '';
 
-  if (!externalId || !/^[A-Za-z0-9]{16}$/.test(externalId) || !/^\d{5}$/.test(channelId)) {
+  if (!/^[A-Za-z0-9]{14,32}$/.test(externalId) || !/^\d{5}$/.test(channelId)) {
     return res.status(400).json({ responseCode: '4005202', responseMessage: 'Invalid callback headers' });
   }
 

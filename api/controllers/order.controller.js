@@ -1,4 +1,5 @@
 import Payment from '../models/Payment.model.js';
+import crypto from 'crypto';
 import { MenuItem } from "../models/MenuItem.model.js";
 import { Order } from "../models/order.model.js";
 import User from "../models/user.model.js";
@@ -29,6 +30,7 @@ import { validateAndNormalizePaymentDetails } from '../utils/payment.utils.js';
 import { Device } from '../models/Device.model.js';
 import { PrintLogger } from '../services/print-logger.service.js';
 import { generateCashierOrderId } from '../helpers/orderIdGenerator.js';
+import btnQrisService from '../services/btnQris.service.js';
 
 const calculateTaxAndService = async (subtotal, outlet, isReservation, isOpenBill) => {
   try {
@@ -4741,17 +4743,45 @@ const processWebAppOrder = async ({
       let midtransRes;
       if (['btn', 'bsi', 'bjb', 'mandiri'].includes(paymentMethod.toLowerCase()) || 
          (paymentMethod.toLowerCase() === 'qris' && ['btn', 'bsi', 'bjb', 'mandiri'].some(b => validatedPaymentDetails?.method_type?.toLowerCase() === b))) {
-        
-        const btnResponse = await generateQRIS(orderId, Number(paymentAmount));
+        const paymentCode = generateBtnPartnerReferenceNo();
+        const btnResponse = await btnQrisService.generateQR(paymentCode, Number(paymentAmount));
+        if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
+          throw new Error(btnResponse.responseMessage || 'BTN did not return a valid QR code');
+        }
+        const actions = [{
+          name: 'generate-qr-code',
+          method: 'GET',
+          url: await QRCode.toDataURL(btnResponse.qrContent)
+        }];
+        const payment = await Payment.create({
+          order_id: orderId,
+          payment_code: paymentCode,
+          transaction_id: btnResponse.referenceNo,
+          method: 'qris',
+          method_type: validatedPaymentDetails?.method_type || paymentMethod,
+          status: 'pending',
+          paymentType: 'Full',
+          amount: Number(paymentAmount),
+          totalAmount: Number(paymentAmount),
+          remainingAmount: 0,
+          actions,
+          raw_response: btnResponse
+        });
+        await Order.updateOne(
+          { order_id: orderId },
+          {
+            $set: { paymentStatus: 'Pending', paymentMethod: 'QRIS' },
+            $addToSet: { payment_ids: payment._id }
+          }
+        );
+
         midtransRes = {
           transaction_id: btnResponse.referenceNo,
           transaction_status: 'pending',
-          actions: [{
-            name: "generate-qr-code",
-            method: "GET",
-            url: await QRCode.toDataURL(btnResponse.qrContent)
-          }],
+          actions,
           qr_string: btnResponse.qrContent,
+          partnerReferenceNo: btnResponse.partnerReferenceNo || paymentCode,
+          paymentId: payment._id,
           raw_response: btnResponse
         };
       } else {
@@ -5437,6 +5467,9 @@ const generatePaymentCode = () => {
   return `${dd}${mm}${yyyy}${HH}${MM}${SS}`;
 };
 
+const generateBtnPartnerReferenceNo = () =>
+  `${generatePaymentCode()}${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+
 function generateTransactionId() {
   const chars = '0123456789abcdef';
   const sections = [8, 4, 4, 4, 12];
@@ -5477,6 +5510,8 @@ const GRO_CASH_PAYMENT_EXPIRY_HOURS = 6; // ✅ GRO Order: 6 jam expiry
  * ============================================================================
  */
 export const charge = async (req, res) => {
+  let attemptedBtnPartnerReferenceNo;
+  let attemptedBtnReferenceNo;
   try {
     const {
       payment_type,
@@ -5485,10 +5520,18 @@ export const charge = async (req, res) => {
       remaining_payment,
       transaction_details,
       bank_transfer,
-      total_order_amount
+      total_order_amount,
+      method_type
     } = req.body;
 
-    const payment_code = generatePaymentCode();
+    const isBtnQrisRequest = payment_type === 'qris' &&
+      ['btn', 'bsi', 'bjb', 'mandiri', 'qris'].includes(method_type?.toLowerCase());
+    const payment_code = isBtnQrisRequest
+      ? generateBtnPartnerReferenceNo()
+      : generatePaymentCode();
+    if (isBtnQrisRequest) {
+      attemptedBtnPartnerReferenceNo = payment_code;
+    }
     let order_id, gross_amount;
     console.log("=== CHARGE ENDPOINT RECEIVED ===");
     console.log("  down_payment_amount:", down_payment_amount);
@@ -5667,7 +5710,37 @@ export const charge = async (req, res) => {
           chargeParams.credit_card = { secure: true };
         }
 
-        const response = await coreApi.charge(chargeParams);
+        let response;
+        if (isBtnQrisRequest) {
+          const btnResponse = await btnQrisService.generateQR(payment_code, parseInt(newDownPaymentAmount));
+          if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
+            return res.status(502).json({
+              success: false,
+              message: btnResponse.responseMessage || 'BTN did not return a valid QR code',
+              data: btnResponse
+            });
+          }
+          const actions = [{
+            name: 'generate-qr-code',
+            method: 'GET',
+            url: await QRCode.toDataURL(btnResponse.qrContent)
+          }];
+          response = {
+            transaction_id: btnResponse.referenceNo,
+            transaction_status: 'pending',
+            fraud_status: 'accept',
+            transaction_time: new Date().toISOString(),
+            expiry_time: dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm:ss'),
+            actions,
+            qr_string: btnResponse.qrContent,
+            partnerReferenceNo: btnResponse.partnerReferenceNo || payment_code,
+            currency: 'IDR',
+            merchant_id: btnResponse.merchantName,
+            raw_response: btnResponse
+          };
+        } else {
+          response = await coreApi.charge(chargeParams);
+        }
 
         // Update existing down payment
         await Payment.updateOne(
@@ -5680,6 +5753,7 @@ export const charge = async (req, res) => {
               totalAmount: newTotalAmount,
               remainingAmount: newRemainingAmount,
               method: payment_type,
+              method_type: isBtnQrisRequest ? method_type : null,
               status: response.transaction_status || 'pending',
               fraud_status: response.fraud_status,
               transaction_time: response.transaction_time,
@@ -5859,7 +5933,37 @@ export const charge = async (req, res) => {
           chargeParams.credit_card = { secure: true };
         }
 
-        const response = await coreApi.charge(chargeParams);
+        let response;
+        if (isBtnQrisRequest) {
+          const btnResponse = await btnQrisService.generateQR(payment_code, parseInt(newFullPaymentAmount));
+          if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
+            return res.status(502).json({
+              success: false,
+              message: btnResponse.responseMessage || 'BTN did not return a valid QR code',
+              data: btnResponse
+            });
+          }
+          const actions = [{
+            name: 'generate-qr-code',
+            method: 'GET',
+            url: await QRCode.toDataURL(btnResponse.qrContent)
+          }];
+          response = {
+            transaction_id: btnResponse.referenceNo,
+            transaction_status: 'pending',
+            fraud_status: 'accept',
+            transaction_time: new Date().toISOString(),
+            expiry_time: dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm:ss'),
+            actions,
+            qr_string: btnResponse.qrContent,
+            partnerReferenceNo: btnResponse.partnerReferenceNo || payment_code,
+            currency: 'IDR',
+            merchant_id: btnResponse.merchantName,
+            raw_response: btnResponse
+          };
+        } else {
+          response = await coreApi.charge(chargeParams);
+        }
 
         // Update existing full payment
         await Payment.updateOne(
@@ -5871,6 +5975,7 @@ export const charge = async (req, res) => {
               amount: newFullPaymentAmount,
               totalAmount: newFullPaymentAmount,
               method: payment_type,
+              method_type: isBtnQrisRequest ? method_type : null,
               status: response.transaction_status || 'pending',
               fraud_status: response.fraud_status,
               transaction_time: response.transaction_time,
@@ -6086,7 +6191,10 @@ export const charge = async (req, res) => {
 
           if (isBtnQris) {
             try {
-              const btnResponse = await generateQRIS(payment_code, parseInt(newAmountToPay));
+              const btnResponse = await btnQrisService.generateQR(payment_code, parseInt(newAmountToPay));
+              if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
+                throw new Error(btnResponse.responseMessage || 'BTN did not return a valid QR code');
+              }
               
               const actions = [{
                 name: "generate-qr-code",
@@ -6102,12 +6210,22 @@ export const charge = async (req, res) => {
                 expiry_time: dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm:ss'), // BTN doesn't return expiry time directly on generate
                 actions: actions,
                 qr_string: btnResponse.qrContent,
+                partnerReferenceNo: btnResponse.partnerReferenceNo || payment_code,
                 currency: 'IDR',
                 merchant_id: btnResponse.merchantName,
                 raw_response: btnResponse
               };
             } catch (error) {
-               return res.status(500).json({ success: false, message: 'Failed to generate BTN QRIS: ' + error.message });
+               const btnError = error.response?.data;
+               return res.status(btnError ? 502 : 500).json({
+                 success: false,
+                 message: btnError?.responseMessage || 'Failed to generate BTN QRIS',
+                 partnerReferenceNo: payment_code,
+                 ...(btnError && {
+                   referenceNo: btnError.referenceNo || btnError.additionalInfo?.referenceNo,
+                   data: btnError
+                 })
+               });
             }
           } else {
             response = await coreApi.charge(chargeParams);
@@ -6123,6 +6241,7 @@ export const charge = async (req, res) => {
                 amount: newAmountToPay,              // Jumlah yang harus dibayar
                 totalAmount: newAdditionalOrderTotal, // Akumulasi nilai order tambahan
                 method: payment_type,
+                method_type: isBtnQris ? method_type : null,
                 status: response.transaction_status || 'pending',
                 fraud_status: response.fraud_status,
                 transaction_time: response.transaction_time,
@@ -6459,7 +6578,15 @@ export const charge = async (req, res) => {
 
     if (isBtnQris) {
       try {
-        const btnResponse = await generateQRIS(payment_code, parseInt(amount));
+        const btnResponse = await btnQrisService.generateQR(payment_code, parseInt(amount));
+        attemptedBtnReferenceNo = btnResponse.referenceNo;
+        if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
+          return res.status(502).json({
+            success: false,
+            message: btnResponse.responseMessage || 'BTN did not return a valid QR code',
+            data: btnResponse
+          });
+        }
         
         const actions = [{
           name: "generate-qr-code",
@@ -6475,12 +6602,22 @@ export const charge = async (req, res) => {
           expiry_time: dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm:ss'),
           actions: actions,
           qr_string: btnResponse.qrContent,
+          partnerReferenceNo: btnResponse.partnerReferenceNo || payment_code,
           currency: 'IDR',
           merchant_id: btnResponse.merchantName,
           raw_response: btnResponse
         };
       } catch (error) {
-         return res.status(500).json({ success: false, message: 'Failed to generate BTN QRIS: ' + error.message });
+        const btnError = error.response?.data;
+        return res.status(btnError ? 502 : 500).json({
+          success: false,
+          message: btnError?.responseMessage || 'Failed to generate BTN QRIS',
+          partnerReferenceNo: payment_code,
+          ...(btnError && {
+            referenceNo: btnError.referenceNo || btnError.additionalInfo?.referenceNo,
+            data: btnError
+          })
+        });
       }
     } else {
       response = await coreApi.charge(chargeParams);
@@ -6495,6 +6632,7 @@ export const charge = async (req, res) => {
       amount: parseInt(amount),
       totalAmount: totalAmount,
       method: payment_type,
+      method_type: isBtnQris ? method_type : null,
       status: response.transaction_status || 'pending',
       fraud_status: response.fraud_status,
       transaction_time: response.transaction_time,
@@ -6517,10 +6655,13 @@ export const charge = async (req, res) => {
 
     const savedPayment = await payment.save();
 
-    await Order.updateOne(
-      { order_id: order_id },
-      { $addToSet: { payment_ids: savedPayment._id } }
-    );
+    const orderPaymentUpdate = {
+      $addToSet: { payment_ids: savedPayment._id }
+    };
+    if (isBtnQris) {
+      orderPaymentUpdate.$set = { paymentStatus: 'Pending', paymentMethod: 'QRIS' };
+    }
+    await Order.updateOne({ order_id: order_id }, orderPaymentUpdate);
 
     return res.status(200).json({
       ...response,
@@ -6537,7 +6678,11 @@ export const charge = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Payment failed',
-      error: error.message || error
+      error: error.message || error,
+      ...(attemptedBtnPartnerReferenceNo && {
+        partnerReferenceNo: attemptedBtnPartnerReferenceNo,
+        ...(attemptedBtnReferenceNo && { referenceNo: attemptedBtnReferenceNo })
+      })
     });
   }
 };

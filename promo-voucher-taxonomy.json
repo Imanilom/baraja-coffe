@@ -1,0 +1,3722 @@
+{
+  "generatedAt": "2026-11-06T10:44:18.133494+00:00",
+  "database": "prod",
+  "sourceCounts": {
+    "menus": 412,
+    "categories": 39,
+    "promos": 0,
+    "autoPromos": 40,
+    "vouchers": 2
+  },
+  "menuTaxonomy": [
+    {
+      "mainCategory": "bazar",
+      "categoryPath": [
+        "Bazar"
+      ],
+      "menuCount": 19,
+      "menus": [
+        {
+          "menuId": "6a054854784275b7038c92cf",
+          "name": "BZRM - Americano Event",
+          "isActive": true
+        },
+        {
+          "menuId": "6a06da34784275b703a605c5",
+          "name": "BZRM - Aqua Galon",
+          "isActive": true
+        },
+        {
+          "menuId": "696214f0996982b79280e97e",
+          "name": "BZRM - Cafe Latte Event",
+          "isActive": true
+        },
+        {
+          "menuId": "696214ac996982b79280e2a8",
+          "name": "BZRM - Choco Original Event",
+          "isActive": true
+        },
+        {
+          "menuId": "6a140ae7784275b703be2be0",
+          "name": "BZRM - French Fries/Banana Fritter",
+          "isActive": false
+        },
+        {
+          "menuId": "69621464996982b79280c2ba",
+          "name": "BZRM - Hellbraun Event",
+          "isActive": true
+        },
+        {
+          "menuId": "696215fa996982b792812d71",
+          "name": "BZRM - Kentang Goreng Event",
+          "isActive": false
+        },
+        {
+          "menuId": "6a8839e0cbdbc52894deebc7",
+          "name": "BZRM - Kopi Tubruk Event",
+          "isActive": true
+        },
+        {
+          "menuId": "6a140a9d784275b703be2b83",
+          "name": "BZRM - Lechee Tea",
+          "isActive": true
+        },
+        {
+          "menuId": "696dd6a25b8ac849f21c970c",
+          "name": "BZRM - manual Brew",
+          "isActive": false
+        },
+        {
+          "menuId": "69621546996982b79280f59b",
+          "name": "BZRM - Matcha Latte Event",
+          "isActive": true
+        },
+        {
+          "menuId": "696dd6e15b8ac849f21c977f",
+          "name": "BZRM - Mineral Water Event",
+          "isActive": true
+        },
+        {
+          "menuId": "6a08644c784275b703d2bda3",
+          "name": "BZRM - POUNDFIT",
+          "isActive": false
+        },
+        {
+          "menuId": "696215cd996982b7928110f2",
+          "name": "BZRM - Redvelvet Event",
+          "isActive": false
+        },
+        {
+          "menuId": "6962157c996982b79280fbc1",
+          "name": "BZRM - Taro Event",
+          "isActive": false
+        },
+        {
+          "menuId": "6a8935d3cbdbc52894e4beec",
+          "name": "Jajanan Pasar",
+          "isActive": true
+        },
+        {
+          "menuId": "6a1832a6784275b70310545e",
+          "name": "Nasi Box",
+          "isActive": true
+        },
+        {
+          "menuId": "6a18c577784275b7031ba665",
+          "name": "Rent Area",
+          "isActive": true
+        },
+        {
+          "menuId": "6a1832be784275b7031054ae",
+          "name": "Snack Box",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "bazar",
+      "categoryPath": [
+        "Event"
+      ],
+      "menuCount": 1,
+      "menus": [
+        {
+          "menuId": "6953c5491259688899a626dc",
+          "name": "Barongsai",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "bazar",
+      "categoryPath": [
+        "Galery Art"
+      ],
+      "menuCount": 5,
+      "menus": [
+        {
+          "menuId": "6948449774257bba343e1f2b",
+          "name": "Brooch Mega M",
+          "isActive": true
+        },
+        {
+          "menuId": "6942cc3a093c3b7eedc9b7a2",
+          "name": "Gantungan Animal",
+          "isActive": true
+        },
+        {
+          "menuId": "6942ccb0093c3b7eedc9c3a2",
+          "name": "Gantungan Cirebon",
+          "isActive": true
+        },
+        {
+          "menuId": "6948447d74257bba343e1c3f",
+          "name": "Gantungan Gunung Mega M",
+          "isActive": true
+        },
+        {
+          "menuId": "6942cc93093c3b7eedc9c0dc",
+          "name": "Gantungan Mega Mendung",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "bazar",
+      "categoryPath": [
+        "Hemat"
+      ],
+      "menuCount": 1,
+      "menus": [
+        {
+          "menuId": "6a1a8b99784275b703425cac",
+          "name": "RICE BOWL CHICKEN KARAGE SALAD",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "dessert",
+      "categoryPath": [
+        "Croissant"
+      ],
+      "menuCount": 2,
+      "menus": [
+        {
+          "menuId": "69e30d7e6e2a1d594c8d41ad",
+          "name": "Cranberry cream cheese",
+          "isActive": true
+        },
+        {
+          "menuId": "695a33e8522a2d7bb44a92d3",
+          "name": "Cream Cheese n Cheese",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "dessert",
+      "categoryPath": [
+        "Dessert"
+      ],
+      "menuCount": 4,
+      "menus": [
+        {
+          "menuId": "69607e22522a2d7bb4e8e6dd",
+          "name": "Klappertart",
+          "isActive": true
+        },
+        {
+          "menuId": "690f41dc354073a6645ef457",
+          "name": "Miles Crepes Blueberry",
+          "isActive": true
+        },
+        {
+          "menuId": "6910923b57bfa9a428df42aa",
+          "name": "Miles Crepes Lotus",
+          "isActive": true
+        },
+        {
+          "menuId": "6910925957bfa9a428df466d",
+          "name": "Miles Crepes Red Velvet",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "dessert",
+      "categoryPath": [
+        "Pastry"
+      ],
+      "menuCount": 1,
+      "menus": [
+        {
+          "menuId": "6946109674257bba34f9eb72",
+          "name": "Truffle Beef & Cheese",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "event",
+      "categoryPath": [
+        "Additional"
+      ],
+      "menuCount": 1,
+      "menus": [
+        {
+          "menuId": "6924123ff3cb2af59bb12313",
+          "name": "testing",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "event",
+      "categoryPath": [
+        "Bazar"
+      ],
+      "menuCount": 4,
+      "menus": [
+        {
+          "menuId": "68ee6e5b59c9d50587b58716",
+          "name": "Paket Mega Mendung (Free 6 minuman)",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee6e0959c9d50587b58614",
+          "name": "Paket Pakungwati (Free 2 minuman)",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee6e3759c9d50587b58695",
+          "name": "Paket Wangi Arum (Free 4 minuman)",
+          "isActive": true
+        },
+        {
+          "menuId": "6a13a738784275b703b8befe",
+          "name": "Prewedding Photo Package",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "event",
+      "categoryPath": [
+        "Cigarete"
+      ],
+      "menuCount": 1,
+      "menus": [
+        {
+          "menuId": "6a7d6f65cbdbc528949da5a0",
+          "name": "DJARUM",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "event",
+      "categoryPath": [
+        "Event"
+      ],
+      "menuCount": 17,
+      "menus": [
+        {
+          "menuId": "68d9f72f3a1771c1fbda3518",
+          "name": "Baraja Cultural",
+          "isActive": false
+        },
+        {
+          "menuId": "6a33d236ec64615bc6a6a0f7",
+          "name": "BARAYA FUN GAMES",
+          "isActive": true
+        },
+        {
+          "menuId": "69621bf3996982b792834f97",
+          "name": "Buah dan RTD Bottle Varian Coklat",
+          "isActive": true
+        },
+        {
+          "menuId": "6a6d5eaeec64615bc63d28b2",
+          "name": "Bucket Bunga",
+          "isActive": true
+        },
+        {
+          "menuId": "6a6d52fdec64615bc63d1b17",
+          "name": "BUFFET PACKAGE 1",
+          "isActive": true
+        },
+        {
+          "menuId": "6a6d54b0ec64615bc63d1f9d",
+          "name": "Dekorasi Akad",
+          "isActive": true
+        },
+        {
+          "menuId": "6950ea1ce36e23115fc0d174",
+          "name": "Kentang",
+          "isActive": true
+        },
+        {
+          "menuId": "6a81b031cbdbc52894b81931",
+          "name": "Malaka",
+          "isActive": true
+        },
+        {
+          "menuId": "6a76d5409ee6b552e7672b15",
+          "name": "Mocktail Workshop",
+          "isActive": true
+        },
+        {
+          "menuId": "6a4b0308ec64615bc68d2518",
+          "name": "paket bola gembira",
+          "isActive": true
+        },
+        {
+          "menuId": "6a8fa32acbdbc528940bd403",
+          "name": "PAKET KERIS",
+          "isActive": true
+        },
+        {
+          "menuId": "6a9bccf5cbdbc5289456ba94",
+          "name": "Paket Pilates",
+          "isActive": true
+        },
+        {
+          "menuId": "6a648601ec64615bc6750888",
+          "name": "Rent Area Purwa",
+          "isActive": true
+        },
+        {
+          "menuId": "69620dcf996982b7927e62b3",
+          "name": "Sewa Photography",
+          "isActive": true
+        },
+        {
+          "menuId": "69058f2971f0a9f12d198c12",
+          "name": "Tiket Kasir exclusive Show",
+          "isActive": true
+        },
+        {
+          "menuId": "69058f0271f0a9f12d198c04",
+          "name": "Tiket OTS exclusive Show",
+          "isActive": true
+        },
+        {
+          "menuId": "6a81afd1cbdbc52894b81514",
+          "name": "Udang Bakar Caruban",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "event",
+      "categoryPath": [
+        "Galery Art"
+      ],
+      "menuCount": 6,
+      "menus": [
+        {
+          "menuId": "69158b21ffd3308cf7114bae",
+          "name": "Alas Piring/Meja",
+          "isActive": true
+        },
+        {
+          "menuId": "69158b35ffd3308cf7114c2d",
+          "name": "Bros Rajut",
+          "isActive": true
+        },
+        {
+          "menuId": "69158ad8ffd3308cf7114ab0",
+          "name": "Gantungan Kunci Badan Rajut",
+          "isActive": true
+        },
+        {
+          "menuId": "69158b69ffd3308cf7114cad",
+          "name": "Pot Bunga Karakter",
+          "isActive": false
+        },
+        {
+          "menuId": "69158aa9ffd3308cf7114a31",
+          "name": "Tas Besar Rajut",
+          "isActive": false
+        },
+        {
+          "menuId": "69158af7ffd3308cf7114b2f",
+          "name": "Tatakan Gelas Rajut",
+          "isActive": false
+        }
+      ]
+    },
+    {
+      "mainCategory": "event",
+      "categoryPath": [
+        "Other"
+      ],
+      "menuCount": 2,
+      "menus": [
+        {
+          "menuId": "68ee6d3259c9d50587b58385",
+          "name": "Blue Bear",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee6d0b59c9d50587b58304",
+          "name": "Hampers Anugraha",
+          "isActive": false
+        }
+      ]
+    },
+    {
+      "mainCategory": "event",
+      "categoryPath": [
+        "Penyewaan"
+      ],
+      "menuCount": 2,
+      "menus": [
+        {
+          "menuId": "694f9b4b76466409bf7a0ba2",
+          "name": "Sewa Area Wisuda",
+          "isActive": true
+        },
+        {
+          "menuId": "694f9b8476466409bf7a1ed5",
+          "name": "Sewa Ruangan",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "event",
+      "categoryPath": [
+        "Ruangan"
+      ],
+      "menuCount": 4,
+      "menus": [
+        {
+          "menuId": "68ee6e7d59c9d50587b58797",
+          "name": "Biaya Sewa Listrik",
+          "isActive": false
+        },
+        {
+          "menuId": "69620d1a996982b7927e053b",
+          "name": "Sewa Booth",
+          "isActive": true
+        },
+        {
+          "menuId": "696d91d65b8ac849f2189a75",
+          "name": "sewa lt 2",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee6dee59c9d50587b58593",
+          "name": "Sewa Ruangan Per Jam",
+          "isActive": false
+        }
+      ]
+    },
+    {
+      "mainCategory": "event",
+      "categoryPath": [
+        "Sparkling"
+      ],
+      "menuCount": 1,
+      "menus": [
+        {
+          "menuId": "68ee6efe59c9d50587b58924",
+          "name": "Sparkling on the rock",
+          "isActive": false
+        }
+      ]
+    },
+    {
+      "mainCategory": "instan",
+      "categoryPath": [
+        "Croissant"
+      ],
+      "menuCount": 10,
+      "menus": [
+        {
+          "menuId": "6a66d000ec64615bc6c645db",
+          "name": "Blueberry Crumbles Lunette",
+          "isActive": true
+        },
+        {
+          "menuId": "6a66cee6ec64615bc6c6423c",
+          "name": "Choco Ganache Lunette",
+          "isActive": true
+        },
+        {
+          "menuId": "6a66d03bec64615bc6c6463f",
+          "name": "Cranberrry and Jam Lunette",
+          "isActive": false
+        },
+        {
+          "menuId": "6944b828a41066f4040a58b4",
+          "name": "Dirty Piscok Croisant",
+          "isActive": true
+        },
+        {
+          "menuId": "6a66cf77ec64615bc6c64509",
+          "name": "Matcha Almomd Lunette",
+          "isActive": true
+        },
+        {
+          "menuId": "694610f574257bba34f9f9e0",
+          "name": "Matcha Mochi Cheesecake",
+          "isActive": true
+        },
+        {
+          "menuId": "6944b805a41066f4040a55e8",
+          "name": "Milk Chocolate Mochi Chesecake",
+          "isActive": true
+        },
+        {
+          "menuId": "6a66cfb9ec64615bc6c64574",
+          "name": "Milky Way Lunette",
+          "isActive": true
+        },
+        {
+          "menuId": "6a66d077ec64615bc6c646a6",
+          "name": "Pandan Brulee Lunette",
+          "isActive": true
+        },
+        {
+          "menuId": "6944b7e0a41066f4040a5321",
+          "name": "Truffle Beef N Cheese",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "instan",
+      "categoryPath": [
+        "Dessert"
+      ],
+      "menuCount": 1,
+      "menus": [
+        {
+          "menuId": "6944bea3a41066f4040b5269",
+          "name": "Strawberry Chesse cake",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "instan",
+      "categoryPath": [
+        "Galery Art"
+      ],
+      "menuCount": 4,
+      "menus": [
+        {
+          "menuId": "69d8eed06e2a1d594cc8b3e4",
+          "name": "Gantungan kunci 3D",
+          "isActive": true
+        },
+        {
+          "menuId": "69d8ee8c6e2a1d594cc893c9",
+          "name": "Gantungan kunci 3D kepala",
+          "isActive": true
+        },
+        {
+          "menuId": "69d8edcb6e2a1d594cc87058",
+          "name": "Gelang",
+          "isActive": true
+        },
+        {
+          "menuId": "69d8ee166e2a1d594cc872ed",
+          "name": "Korek Kulit",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "instan",
+      "categoryPath": [
+        "Pastry"
+      ],
+      "menuCount": 4,
+      "menus": [
+        {
+          "menuId": "694610e674257bba34f9f703",
+          "name": "Blueberry Cheese Regal",
+          "isActive": true
+        },
+        {
+          "menuId": "694610bf74257bba34f9f134",
+          "name": "Dirty Piscok Croissant",
+          "isActive": true
+        },
+        {
+          "menuId": "694610ae74257bba34f9ee57",
+          "name": "Milk Chocolate Mochi Cheesecake",
+          "isActive": true
+        },
+        {
+          "menuId": "694610d274257bba34f9f41e",
+          "name": "Strawberry Cheesecake",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Additional"
+      ],
+      "menuCount": 4,
+      "menus": [
+        {
+          "menuId": "68edfc92b2093a54623a6d13",
+          "name": "Add Rice",
+          "isActive": true
+        },
+        {
+          "menuId": "68edfeb2b2093a54623a6e30",
+          "name": "Add Sauce",
+          "isActive": true
+        },
+        {
+          "menuId": "68edfcb3b2093a54623a6d20",
+          "name": "Add Telor",
+          "isActive": true
+        },
+        {
+          "menuId": "68edfd02b2093a54623a6d3a",
+          "name": "Extra Cheese.",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Appetizer"
+      ],
+      "menuCount": 9,
+      "menus": [
+        {
+          "menuId": "68ee008ab2093a54623a6f80",
+          "name": "Caesar Salad with Chicken Grill",
+          "isActive": false
+        },
+        {
+          "menuId": "6ac8bb6be7825e22dbcfd026",
+          "name": "Churroz With Chocolate Sauce",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e3bea98111bba0e17bc4",
+          "name": "Famiglia Patatine Fritte",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee0163b2093a54623a708b",
+          "name": "Famiglia Pop & Roll",
+          "isActive": false
+        },
+        {
+          "menuId": "6881e471a98111bba0e17c4e",
+          "name": "French Fries",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e4c7a98111bba0e17c93",
+          "name": "Fried Mozarella",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e523a98111bba0e17cd8",
+          "name": "Potatto Cheese Bite",
+          "isActive": false
+        },
+        {
+          "menuId": "6881e407a98111bba0e17c09",
+          "name": "Tahu Lada Garam",
+          "isActive": true
+        },
+        {
+          "menuId": "6ac8bb93e7825e22dbcfd112",
+          "name": "Wonton With Chili Oil",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Aqua"
+      ],
+      "menuCount": 1,
+      "menus": [
+        {
+          "menuId": "6ac8bb3ee7825e22dbcfcfcc",
+          "name": "Singkong Goreng",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Asian"
+      ],
+      "menuCount": 9,
+      "menus": [
+        {
+          "menuId": "68e9f95bf5a9ece39ae09ce4",
+          "name": "Beef Black Pepper",
+          "isActive": true
+        },
+        {
+          "menuId": "68f045b14ad9e9bfada207fd",
+          "name": "Crispy Kimbab Empal Gentong",
+          "isActive": false
+        },
+        {
+          "menuId": "68ea17455a334a2032503e98",
+          "name": "Crispy Roll Baraja",
+          "isActive": true
+        },
+        {
+          "menuId": "69744d924a919f0e31b185c1",
+          "name": "Crispy Roll Shrimp Baraja",
+          "isActive": true
+        },
+        {
+          "menuId": "6a0c0152784275b7031a1845",
+          "name": "HMT - Beef Black Pepper",
+          "isActive": false
+        },
+        {
+          "menuId": "68df28df77e1bda0b5172cda",
+          "name": "Korean Chicken Baraja",
+          "isActive": true
+        },
+        {
+          "menuId": "68e9faf1f5a9ece39ae0a0e0",
+          "name": "Nasi Tom Kha Gai",
+          "isActive": true
+        },
+        {
+          "menuId": "6881ddbda98111bba0e175b1",
+          "name": "Tom Yam",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee64965584de0b62422420",
+          "name": "Tom Yam Fried Rice",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Ayam dan Bebek Goreng"
+      ],
+      "menuCount": 3,
+      "menus": [
+        {
+          "menuId": "6a0c0116784275b7031a17b1",
+          "name": "HMT - Nasi Bebek Greng",
+          "isActive": false
+        },
+        {
+          "menuId": "6881e054a98111bba0e17719",
+          "name": "Nasi Ayam Goreng",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e0b0a98111bba0e1775e",
+          "name": "Nasi Bebek Goreng",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Bazar"
+      ],
+      "menuCount": 1,
+      "menus": [
+        {
+          "menuId": "6a0c0024784275b7031a0a8d",
+          "name": "BZRM - Ayam bakar + lalapan + sambal",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Beans"
+      ],
+      "menuCount": 2,
+      "menus": [
+        {
+          "menuId": "68ee08dab2093a54623a726c",
+          "name": "Kamojang",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee0907b2093a54623a7279",
+          "name": "Karo Blueberry",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Cirebonan"
+      ],
+      "menuCount": 11,
+      "menus": [
+        {
+          "menuId": "6881bbaba98111bba0e16ed7",
+          "name": "Empal Gentong Sirloin",
+          "isActive": false
+        },
+        {
+          "menuId": "6992707b11241a843502b580",
+          "name": "Mie Koclok Buah Naga",
+          "isActive": true
+        },
+        {
+          "menuId": "6881bd62a98111bba0e16fdc",
+          "name": "Mie Koclok Cirebon",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee691359c9d50587b56ff3",
+          "name": "Nasi Empal Asem",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee694459c9d50587b57095",
+          "name": "Nasi Empal Blotong",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee68f859c9d50587b56f51",
+          "name": "Nasi Empal Gentong",
+          "isActive": true
+        },
+        {
+          "menuId": "6a1faaf7784275b703bd24dd",
+          "name": "Nasi Empal Gentong Sirloin",
+          "isActive": false
+        },
+        {
+          "menuId": "6881bc79a98111bba0e16f52",
+          "name": "Nasi Jamblang Paru Balado",
+          "isActive": true
+        },
+        {
+          "menuId": "68de2d05ae237d1b96d86f16",
+          "name": "Nasi Jamblang Sirloin Balado",
+          "isActive": true
+        },
+        {
+          "menuId": "6943cc68532e73233b9f2c3e",
+          "name": "Nasi Jamblang Tenderloin Balado",
+          "isActive": true
+        },
+        {
+          "menuId": "6881be85a98111bba0e17021",
+          "name": "Nasi Lengko Ayam Bakar Madu",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Croissant"
+      ],
+      "menuCount": 68,
+      "menus": [
+        {
+          "menuId": "6979b66811241a84353d9feb",
+          "name": "Almond Croissant",
+          "isActive": true
+        },
+        {
+          "menuId": "6883723a2ee578dafb841138",
+          "name": "Almond Croissant Sugar",
+          "isActive": true
+        },
+        {
+          "menuId": "69855d7911241a84350da9f3",
+          "name": "Beef Sandwich",
+          "isActive": false
+        },
+        {
+          "menuId": "688331b82ee578dafb8405cb",
+          "name": "Belgian Chocolatine",
+          "isActive": true
+        },
+        {
+          "menuId": "6979b6e511241a84353da0be",
+          "name": "Blueberry Apple Danish",
+          "isActive": true
+        },
+        {
+          "menuId": "68fc34a0c54011727eca0f51",
+          "name": "Blueberry Cake",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4535b2093a54623a7fcf",
+          "name": "Blueberry Pie",
+          "isActive": true
+        },
+        {
+          "menuId": "688375ed2ee578dafb841279",
+          "name": "Brownie Choco Chips",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee40c6b2093a54623a7b2b",
+          "name": "Brownies Green Tea",
+          "isActive": true
+        },
+        {
+          "menuId": "688376802ee578dafb8412a2",
+          "name": "Brownnies Green Tea",
+          "isActive": true
+        },
+        {
+          "menuId": "688332032ee578dafb8405f8",
+          "name": "Canele Matcha",
+          "isActive": true
+        },
+        {
+          "menuId": "6883327d2ee578dafb840621",
+          "name": "Canele Vanilla",
+          "isActive": true
+        },
+        {
+          "menuId": "688340a22ee578dafb840887",
+          "name": "Cheese Brulle",
+          "isActive": true
+        },
+        {
+          "menuId": "6979b68e11241a84353da041",
+          "name": "Cheese Croissant",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4639b2093a54623a7fdc",
+          "name": "Cheese Vanilla Cake",
+          "isActive": true
+        },
+        {
+          "menuId": "69855d9b11241a84350daa8a",
+          "name": "Chicken Sandwich",
+          "isActive": false
+        },
+        {
+          "menuId": "688340f32ee578dafb8408b0",
+          "name": "Chocolate Cinnamon",
+          "isActive": true
+        },
+        {
+          "menuId": "688341282ee578dafb8408d9",
+          "name": "Cinnamon Roll",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4714b2093a54623a80c0",
+          "name": "Cranberry Ovomaltine Danish",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4731b2093a54623a80cd",
+          "name": "Cranberry Pistachio",
+          "isActive": true
+        },
+        {
+          "menuId": "688341632ee578dafb840902",
+          "name": "Creame Brulle Danish",
+          "isActive": true
+        },
+        {
+          "menuId": "688368f02ee578dafb840f5f",
+          "name": "Croissant Almond",
+          "isActive": true
+        },
+        {
+          "menuId": "68836acc2ee578dafb841042",
+          "name": "Croissant Almond Chocolate",
+          "isActive": true
+        },
+        {
+          "menuId": "6883714a2ee578dafb84109b",
+          "name": "Croissant Banana Choco",
+          "isActive": true
+        },
+        {
+          "menuId": "688369372ee578dafb840f88",
+          "name": "Croissant Banana Nutella",
+          "isActive": true
+        },
+        {
+          "menuId": "68832e7b2ee578dafb84033c",
+          "name": "Croissant Bar Almond Dark Chocolate",
+          "isActive": true
+        },
+        {
+          "menuId": "68832ece2ee578dafb84036e",
+          "name": "Croissant Bar Hazelnut Milk Chocolate",
+          "isActive": true
+        },
+        {
+          "menuId": "68832f2a2ee578dafb8403a0",
+          "name": "Croissant Bar Pistachio White Chocolate",
+          "isActive": true
+        },
+        {
+          "menuId": "68832f942ee578dafb8403d2",
+          "name": "Croissant Bar Strawberry",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee411db2093a54623a7b4a",
+          "name": "Croissant Brownie Choco chips",
+          "isActive": true
+        },
+        {
+          "menuId": "688377332ee578dafb841301",
+          "name": "Croissant Brownie Oreo",
+          "isActive": true
+        },
+        {
+          "menuId": "688343272ee578dafb840c28",
+          "name": "Croissant Butter",
+          "isActive": true
+        },
+        {
+          "menuId": "688371dd2ee578dafb8410ed",
+          "name": "Croissant Cheese Cake",
+          "isActive": true
+        },
+        {
+          "menuId": "68fc3581c54011727eca1ada",
+          "name": "Croissant Choco Peanut",
+          "isActive": true
+        },
+        {
+          "menuId": "6883753b2ee578dafb841207",
+          "name": "Croissant Chocolate Cheese Cake",
+          "isActive": true
+        },
+        {
+          "menuId": "68832fef2ee578dafb840404",
+          "name": "Croissant Cocoa Milk",
+          "isActive": true
+        },
+        {
+          "menuId": "690ea80c354073a6645a521a",
+          "name": "Croissant Coklat Chinnamon",
+          "isActive": true
+        },
+        {
+          "menuId": "688378682ee578dafb8413ce",
+          "name": "Croissant Danish Hazelnut",
+          "isActive": true
+        },
+        {
+          "menuId": "688330512ee578dafb840436",
+          "name": "Croissant Flat Choco Hazelnut",
+          "isActive": true
+        },
+        {
+          "menuId": "68fc3548c54011727eca1874",
+          "name": "Croissant Matcha Crumble",
+          "isActive": true
+        },
+        {
+          "menuId": "688372982ee578dafb841161",
+          "name": "Croissant Matcha Pistachio",
+          "isActive": true
+        },
+        {
+          "menuId": "68fc350dc54011727eca160e",
+          "name": "Croissant Milky Oreo",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee10a7b2093a54623a7829",
+          "name": "Croissant Nutela",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee123cb2093a54623a7a33",
+          "name": "Croissant Ovomaltine",
+          "isActive": true
+        },
+        {
+          "menuId": "688377932ee578dafb84132a",
+          "name": "Croissant Pistachio Raspberry",
+          "isActive": true
+        },
+        {
+          "menuId": "688377ee2ee578dafb84137c",
+          "name": "Croissant Red Velvet",
+          "isActive": true
+        },
+        {
+          "menuId": "688373b82ee578dafb8411de",
+          "name": "Croissant Salted Caramel",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4361b2093a54623a7dd7",
+          "name": "Croissant Smoked Beef",
+          "isActive": true
+        },
+        {
+          "menuId": "6883718d2ee578dafb8410c4",
+          "name": "Croissant Triple Cheese",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee46f7b2093a54623a80b3",
+          "name": "Croissant Vanilla Almond",
+          "isActive": true
+        },
+        {
+          "menuId": "688373232ee578dafb84118a",
+          "name": "Crossaint Apple Pie",
+          "isActive": true
+        },
+        {
+          "menuId": "6883308c2ee578dafb840468",
+          "name": "Egg Tart Pistachio",
+          "isActive": true
+        },
+        {
+          "menuId": "688330c12ee578dafb84049a",
+          "name": "Egg Tart Vanilla",
+          "isActive": true
+        },
+        {
+          "menuId": "688332c52ee578dafb84064a",
+          "name": "Gourmandise",
+          "isActive": true
+        },
+        {
+          "menuId": "6979b71111241a84353da112",
+          "name": "Honey Butter Sea Salt",
+          "isActive": true
+        },
+        {
+          "menuId": "68833ddc2ee578dafb8406a4",
+          "name": "Japanese Cheesecake",
+          "isActive": true
+        },
+        {
+          "menuId": "68836a2f2ee578dafb840fda",
+          "name": "Kaougn Aman",
+          "isActive": true
+        },
+        {
+          "menuId": "688377c42ee578dafb841353",
+          "name": "Martabak Croissant",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee46c1b2093a54623a80a6",
+          "name": "Matcha Cheese Pistachio",
+          "isActive": true
+        },
+        {
+          "menuId": "68833da42ee578dafb84067b",
+          "name": "Milo Ovomaltine",
+          "isActive": true
+        },
+        {
+          "menuId": "69855d5a11241a84350da99f",
+          "name": "New York Cheesecake",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee468bb2093a54623a8099",
+          "name": "Pain Au Raisin",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee43dbb2093a54623a7e1a",
+          "name": "Pain Au Suisse",
+          "isActive": true
+        },
+        {
+          "menuId": "6883696e2ee578dafb840fb1",
+          "name": "Pain Choco",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee444fb2093a54623a7f00",
+          "name": "Quiche Croissant",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4667b2093a54623a808c",
+          "name": "Slice Cheese Cake Matcha",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee450bb2093a54623a7f1f",
+          "name": "Strawberry Pie",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee432ab2093a54623a7dca",
+          "name": "Tuna Puff",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Dessert"
+      ],
+      "menuCount": 57,
+      "menus": [
+        {
+          "menuId": "68ee47a9b2093a54623a81a0",
+          "name": "Banana Crispy",
+          "isActive": false
+        },
+        {
+          "menuId": "69573b7b857df2d1415e486a",
+          "name": "Banana Freeze",
+          "isActive": false
+        },
+        {
+          "menuId": "6881e743a98111bba0e17e36",
+          "name": "Banana Fritter",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e6f5a98111bba0e17df0",
+          "name": "Banana Griglia",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e6a3a98111bba0e17daa",
+          "name": "Banana Slice Cake",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e854a98111bba0e17f08",
+          "name": "Bika Ambon with Vanilla Ice Cream",
+          "isActive": true
+        },
+        {
+          "menuId": "68832bc32ee578dafb8401cc",
+          "name": "Burn Cheese Cake Coklat",
+          "isActive": true
+        },
+        {
+          "menuId": "68832ac32ee578dafb840136",
+          "name": "Burn Cheese Cake Matcha",
+          "isActive": true
+        },
+        {
+          "menuId": "68832c002ee578dafb8401fe",
+          "name": "Burn Cheese Cake Ori",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4cfefef8e00bbc951325",
+          "name": "Burn Chesse Cake Coklat",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4c41fef8e00bbc951232",
+          "name": "Burn Chesse cake matcha",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee527b3ef5025363bee13a",
+          "name": "Burnt Cheese Choco kunafa Pistachio",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4b0bfef8e00bbc9510cf",
+          "name": "Burnt Cheesecake Lotus Biscoff",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e62ba98111bba0e17d62",
+          "name": "Cheese Cake Berry",
+          "isActive": true
+        },
+        {
+          "menuId": "68832c9d2ee578dafb840262",
+          "name": "Cheese Cake Slice Blueberry",
+          "isActive": true
+        },
+        {
+          "menuId": "695e297fdd0347a54520a623",
+          "name": "Cheese Cake Slice Coklat",
+          "isActive": true
+        },
+        {
+          "menuId": "68832dd22ee578dafb8402f8",
+          "name": "Cheese Cake Slice Lotus",
+          "isActive": true
+        },
+        {
+          "menuId": "68832d882ee578dafb8402c6",
+          "name": "Cheese Cake Slice Nutella",
+          "isActive": true
+        },
+        {
+          "menuId": "68832ce22ee578dafb840294",
+          "name": "Cheese Cake Slice Strawberry",
+          "isActive": true
+        },
+        {
+          "menuId": "690f430a354073a6645f022e",
+          "name": "Cheesecake slice matcha",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee51f33ef5025363bee0fe",
+          "name": "Chiffon Cake",
+          "isActive": true
+        },
+        {
+          "menuId": "68832a342ee578dafb8400ce",
+          "name": "Coffee Mocha Cake",
+          "isActive": true
+        },
+        {
+          "menuId": "688329be2ee578dafb840069",
+          "name": "Devil's Choco Cake",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee53053ef5025363bee211",
+          "name": "Donut Almond",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee52ed3ef5025363bee204",
+          "name": "Donut Ceres",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee52d73ef5025363bee1f7",
+          "name": "Donut Cheese",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee53603ef5025363bee22b",
+          "name": "Donut Mochi Choco Fererro",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee53193ef5025363bee21e",
+          "name": "Donut Mochi Strawberry Cheesecake",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4c23fef8e00bbc951225",
+          "name": "Lotus biscoff",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4c9cfef8e00bbc951251",
+          "name": "Lotus biscoff",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e594a98111bba0e17d1d",
+          "name": "Lotus Cheese Cake",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee52913ef5025363bee147",
+          "name": "Mile Crepes Tiramisu",
+          "isActive": true
+        },
+        {
+          "menuId": "68833ef42ee578dafb840771",
+          "name": "Mille Crepes Caramel",
+          "isActive": true
+        },
+        {
+          "menuId": "68833eca2ee578dafb840748",
+          "name": "Mille Crepes Cheese",
+          "isActive": true
+        },
+        {
+          "menuId": "68833e152ee578dafb8406cd",
+          "name": "Mille Crepes Lotus Biscoff",
+          "isActive": true
+        },
+        {
+          "menuId": "68833e672ee578dafb84071f",
+          "name": "Mille Crepes Matcha",
+          "isActive": true
+        },
+        {
+          "menuId": "68833e402ee578dafb8406f6",
+          "name": "Mille Crepes Nutella",
+          "isActive": true
+        },
+        {
+          "menuId": "688340012ee578dafb840835",
+          "name": "Mille Crepes Oreo",
+          "isActive": true
+        },
+        {
+          "menuId": "68833f342ee578dafb84079a",
+          "name": "Mille Crepes Red Velvet",
+          "isActive": true
+        },
+        {
+          "menuId": "68833fd92ee578dafb84080c",
+          "name": "Mille Crepes Silverqueen",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee51d73ef5025363bee0f1",
+          "name": "Mochi Cheese Cake",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee48d3b2093a54623a82c2",
+          "name": "Mochi Choco Silverqueen",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee48f4b2093a54623a82cf",
+          "name": "Mochi Choco Strawberry",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee48b8b2093a54623a821f",
+          "name": "Mochi Matcha Strawberry",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee490db2093a54623a82dc",
+          "name": "Mochi Redbean Strawberry",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee48a2b2093a54623a8212",
+          "name": "Mochi Redvelvet Strawberry",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4933b2093a54623a82e9",
+          "name": "Mochi Vanilla Lotus",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e7a2a98111bba0e17e7c",
+          "name": "Pancake Special",
+          "isActive": true
+        },
+        {
+          "menuId": "688340412ee578dafb84085e",
+          "name": "Red Velvet Cake",
+          "isActive": true
+        },
+        {
+          "menuId": "688331032ee578dafb8404cc",
+          "name": "Single Fudgy Brownies Lotus",
+          "isActive": true
+        },
+        {
+          "menuId": "68832b0b2ee578dafb840168",
+          "name": "Single Fudgy Brownies Nutella",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee51813ef5025363bee04e",
+          "name": "Slice Cheese Cake Coklat",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee52083ef5025363bee10b",
+          "name": "Soft Cookies Lotus",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee52513ef5025363bee12d",
+          "name": "Soft Cookies Nuttela",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee52353ef5025363bee120",
+          "name": "Soft Cookies Redvelvet",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee4881b2093a54623a8205",
+          "name": "Sweet Potato Creme Brulee",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee52c13ef5025363bee154",
+          "name": "Waffel With Ice Cream",
+          "isActive": false
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Hemat"
+      ],
+      "menuCount": 3,
+      "menus": [
+        {
+          "menuId": "68ee61863ef5025363beeca7",
+          "name": "Rice Bowl Ayam saus BBQ + jukut goreng",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee614e3ef5025363beec9a",
+          "name": "Rice Bowl chicken katsu saus mentai + telor 1/2 + caisim goreng",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee61213ef5025363beebf7",
+          "name": "Rice Bowl Event",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Instan"
+      ],
+      "menuCount": 4,
+      "menus": [
+        {
+          "menuId": "68ee697759c9d50587b57137",
+          "name": "Box TA Cake",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee699a59c9d50587b571d9",
+          "name": "Box TA Food",
+          "isActive": true
+        },
+        {
+          "menuId": "68edd7d265f4def9ce161603",
+          "name": "Brownies Almond",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee680559c9d50587b56cd5",
+          "name": "Mille Crepes Bluebarry",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Mie Goreng"
+      ],
+      "menuCount": 3,
+      "menus": [
+        {
+          "menuId": "6881e125a98111bba0e177a3",
+          "name": "Mie Goreng Kampung",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e1e7a98111bba0e1782d",
+          "name": "Mie Jawa",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e1a5a98111bba0e177e8",
+          "name": "Mie Nyap-nyap",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Nasi Goreng"
+      ],
+      "menuCount": 5,
+      "menus": [
+        {
+          "menuId": "6881de6fa98111bba0e175f6",
+          "name": "Nasi Goreng Kampung",
+          "isActive": true
+        },
+        {
+          "menuId": "687b8e6ed0f4430248d0a4f9",
+          "name": "Nasi Goreng La Baraja",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee650b5584de0b624224d0",
+          "name": "Nasi Goreng Rawon",
+          "isActive": true
+        },
+        {
+          "menuId": "687b8fb2d0f4430248d0a534",
+          "name": "Nasi Goreng Seafood",
+          "isActive": true
+        },
+        {
+          "menuId": "68f04a0e4ad9e9bfada209e9",
+          "name": "Nasi Goreng Sup Rawon",
+          "isActive": false
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Nusantara"
+      ],
+      "menuCount": 8,
+      "menus": [
+        {
+          "menuId": "68ee6c3459c9d50587b5816a",
+          "name": "Gado-gado",
+          "isActive": false
+        },
+        {
+          "menuId": "68ee6c0d59c9d50587b580e4",
+          "name": "Nasi Balap Puyung",
+          "isActive": false
+        },
+        {
+          "menuId": "6881c03ba98111bba0e171df",
+          "name": "Nasi Sate Maranggi With Salad",
+          "isActive": true
+        },
+        {
+          "menuId": "6881c142a98111bba0e17224",
+          "name": "Nasi Sop Buntut",
+          "isActive": true
+        },
+        {
+          "menuId": "6881c259a98111bba0e17269",
+          "name": "Nasi Sop Buntut Bakar",
+          "isActive": true
+        },
+        {
+          "menuId": "69158a2bffd3308cf711454c",
+          "name": "Nasi Sop Iga",
+          "isActive": true
+        },
+        {
+          "menuId": "691589d4ffd3308cf71144c9",
+          "name": "Nasi Sop Iga Bakar",
+          "isActive": true
+        },
+        {
+          "menuId": "6881bf6aa98111bba0e1719a",
+          "name": "Tongseng Kambing Muda + Nasi",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Other"
+      ],
+      "menuCount": 5,
+      "menus": [
+        {
+          "menuId": "68ef2cf69f99d1263470715a",
+          "name": "Ayam Bakar Tempe Bacem",
+          "isActive": false
+        },
+        {
+          "menuId": "68ef2ce19f99d12634707152",
+          "name": "Ayam Kecap Chinese Martabak Sayur",
+          "isActive": false
+        },
+        {
+          "menuId": "697326284a919f0e319dd870",
+          "name": "Paket 1 BTN nasi lengko abm, hellbraun, mineral water, infuse water",
+          "isActive": true
+        },
+        {
+          "menuId": "697327124a919f0e319de619",
+          "name": "Paket 2 BTN nasi bebek goreng, hellbraun, mineral water, infuse water",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee7c8459c9d50587b59722",
+          "name": "Roti Sourdough",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "makanan",
+      "categoryPath": [
+        "Pasta"
+      ],
+      "menuCount": 5,
+      "menus": [
+        {
+          "menuId": "6881e29ca98111bba0e178b7",
+          "name": "Aglio e Olio Prawn",
+          "isActive": false
+        },
+        {
+          "menuId": "6881e236a98111bba0e17872",
+          "name": "Pasta With Rawon Beef",
+          "isActive": true
+        },
+        {
+          "menuId": "687bd15bd0f4430248d0a6a1",
+          "name": "Spaghetti Aglio e Olio Prawn",
+          "isActive": true
+        },
+        {
+          "menuId": "6881e2e2a98111bba0e178fc",
+          "name": "Spaghetti Carbonara",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee64d05584de0b624224c3",
+          "name": "Spaghetti Empal Gentong",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Additional"
+      ],
+      "menuCount": 5,
+      "menus": [
+        {
+          "menuId": "68edfce0b2093a54623a6d2d",
+          "name": "Add Cups",
+          "isActive": true
+        },
+        {
+          "menuId": "68edff75b2093a54623a6f19",
+          "name": "Add Flavour",
+          "isActive": true
+        },
+        {
+          "menuId": "68edff50b2093a54623a6e3d",
+          "name": "Add Float ( Addons )",
+          "isActive": true
+        },
+        {
+          "menuId": "6a98e683cbdbc52894459f21",
+          "name": "Add Oat Milk",
+          "isActive": true
+        },
+        {
+          "menuId": "68edffa4b2093a54623a6f2e",
+          "name": "Cups ( Addons )",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Aqua"
+      ],
+      "menuCount": 1,
+      "menus": [
+        {
+          "menuId": "68edd78865f4def9ce1615ee",
+          "name": "Reflection Mineral",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Beans"
+      ],
+      "menuCount": 14,
+      "menus": [
+        {
+          "menuId": "69841aa611241a8435f40b25",
+          "name": "Argopuro Honey",
+          "isActive": true
+        },
+        {
+          "menuId": "69841b0211241a8435f40bd1",
+          "name": "Argopuro HSN",
+          "isActive": true
+        },
+        {
+          "menuId": "69841ae411241a8435f40b7c",
+          "name": "Argopuro Liberika Natural Anaerob",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee09e3b2093a54623a7371",
+          "name": "Argopuro Mossto",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee0a05b2093a54623a737e",
+          "name": "Argopuro Pichia",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee09c7b2093a54623a7364",
+          "name": "Aulia Kebet",
+          "isActive": true
+        },
+        {
+          "menuId": "69841b7d11241a8435f40d15",
+          "name": "Avatara thermal Washed",
+          "isActive": true
+        },
+        {
+          "menuId": "69841b4311241a8435f40c72",
+          "name": "Bali kintamani",
+          "isActive": true
+        },
+        {
+          "menuId": "69841b2611241a8435f40c22",
+          "name": "Bali Singaraja",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee09b3b2093a54623a7357",
+          "name": "Bener Meriah",
+          "isActive": true
+        },
+        {
+          "menuId": "69841b5d11241a8435f40cc0",
+          "name": "Ethiopia shasiko Gigesa",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee0986b2093a54623a734a",
+          "name": "Ijen Lestari",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee0956b2093a54623a7286",
+          "name": "Karo Melon Dairy",
+          "isActive": true
+        },
+        {
+          "menuId": "69841b9c11241a8435f40d67",
+          "name": "Mbohang Flores Bajawa",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Black Coffee"
+      ],
+      "menuCount": 6,
+      "menus": [
+        {
+          "menuId": "6881b3f2a98111bba0e1686f",
+          "name": "Americano Classic",
+          "isActive": true
+        },
+        {
+          "menuId": "6a28bb5b784275b7037ce457",
+          "name": "Americano Fruity",
+          "isActive": true
+        },
+        {
+          "menuId": "68838ece2ee578dafb841da9",
+          "name": "Espresso Double",
+          "isActive": true
+        },
+        {
+          "menuId": "68838ea12ee578dafb841d80",
+          "name": "Espresso Single",
+          "isActive": true
+        },
+        {
+          "menuId": "68838ee62ee578dafb841dd2",
+          "name": "Long Black",
+          "isActive": true
+        },
+        {
+          "menuId": "68838f1b2ee578dafb841e24",
+          "name": "Manual Brew",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Bottle"
+      ],
+      "menuCount": 3,
+      "menus": [
+        {
+          "menuId": "6957429d857df2d1415e7586",
+          "name": "Americano Bottle",
+          "isActive": false
+        },
+        {
+          "menuId": "68fcb9cf5c214903026cca79",
+          "name": "Redvelvet Botol",
+          "isActive": true
+        },
+        {
+          "menuId": "68fcb98dac20ee709fbce162",
+          "name": "Taro Botol",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Choco Series"
+      ],
+      "menuCount": 6,
+      "menus": [
+        {
+          "menuId": "688403506c7b0a46fa4fa168",
+          "name": "Avocado Chocolate",
+          "isActive": true
+        },
+        {
+          "menuId": "688402eb6c7b0a46fa4fa0f9",
+          "name": "Choco Caramel",
+          "isActive": true
+        },
+        {
+          "menuId": "688403306c7b0a46fa4fa143",
+          "name": "Choco Hazelnut",
+          "isActive": true
+        },
+        {
+          "menuId": "688403746c7b0a46fa4fa189",
+          "name": "Choco Mint",
+          "isActive": true
+        },
+        {
+          "menuId": "688402966c7b0a46fa4fa065",
+          "name": "Choco Original",
+          "isActive": true
+        },
+        {
+          "menuId": "688402c36c7b0a46fa4fa0af",
+          "name": "Choco Vanilla",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Event"
+      ],
+      "menuCount": 2,
+      "menus": [
+        {
+          "menuId": "695498aebe606a324f260cf6",
+          "name": "Energy Drink",
+          "isActive": true
+        },
+        {
+          "menuId": "695497e2be606a324f25e2a8",
+          "name": "Pinacolada",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Frappe"
+      ],
+      "menuCount": 17,
+      "menus": [
+        {
+          "menuId": "688406876c7b0a46fa4fa227",
+          "name": "Alpenlieble",
+          "isActive": true
+        },
+        {
+          "menuId": "6883958e2ee578dafb8423b4",
+          "name": "Avocado Gelato",
+          "isActive": true
+        },
+        {
+          "menuId": "688394c52ee578dafb8422be",
+          "name": "Banana Bali",
+          "isActive": true
+        },
+        {
+          "menuId": "6883950e2ee578dafb842310",
+          "name": "Banana Florez",
+          "isActive": true
+        },
+        {
+          "menuId": "688394e42ee578dafb8422e7",
+          "name": "Banana Freza",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee600d3ef5025363beebc5",
+          "name": "Candy Series",
+          "isActive": true
+        },
+        {
+          "menuId": "6883954f2ee578dafb842362",
+          "name": "Choco Milkshake",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee54473ef5025363bee2fa",
+          "name": "Choco Mint",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee54693ef5025363bee307",
+          "name": "Ginger Choco",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee53f03ef5025363bee24a",
+          "name": "Green Lime",
+          "isActive": true
+        },
+        {
+          "menuId": "688394a72ee578dafb842295",
+          "name": "Hip-Hop Shake",
+          "isActive": true
+        },
+        {
+          "menuId": "688395bf2ee578dafb8423d9",
+          "name": "Insomniacino",
+          "isActive": true
+        },
+        {
+          "menuId": "688395f32ee578dafb842423",
+          "name": "Irish Coffee Float",
+          "isActive": true
+        },
+        {
+          "menuId": "688395da2ee578dafb8423fe",
+          "name": "Oreo Chinno",
+          "isActive": true
+        },
+        {
+          "menuId": "688396092ee578dafb842448",
+          "name": "Rhum Coffee Float",
+          "isActive": true
+        },
+        {
+          "menuId": "688395332ee578dafb842339",
+          "name": "Strawberry Milkshake",
+          "isActive": true
+        },
+        {
+          "menuId": "6883956d2ee578dafb84238b",
+          "name": "Vanilla Milkshake",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Instan"
+      ],
+      "menuCount": 10,
+      "menus": [
+        {
+          "menuId": "68ee675659c9d50587b569ab",
+          "name": "Cold Brew 250ml",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee673f59c9d50587b56909",
+          "name": "Dunkel Braun 200ml",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee679559c9d50587b56aef",
+          "name": "DunkleBraun 1L",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee67ac59c9d50587b56b91",
+          "name": "Espresso 1L",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee672559c9d50587b56867",
+          "name": "Hell Braun 200ml",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee67d259c9d50587b56c33",
+          "name": "Hell Braun 250ml",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee677c59c9d50587b56a4d",
+          "name": "HellBraun 1L",
+          "isActive": true
+        },
+        {
+          "menuId": "69573bc9857df2d1415e4b67",
+          "name": "Kold Berries",
+          "isActive": false
+        },
+        {
+          "menuId": "69573ce9857df2d1415e5751",
+          "name": "Matcha Bottle 1L",
+          "isActive": false
+        },
+        {
+          "menuId": "68edd61e577b613cd865728e",
+          "name": "Mineral Water",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Mocktail"
+      ],
+      "menuCount": 15,
+      "menus": [
+        {
+          "menuId": "688396f22ee578dafb8424dc",
+          "name": "Appleresso",
+          "isActive": true
+        },
+        {
+          "menuId": "6883966b2ee578dafb84246d",
+          "name": "Blackheart",
+          "isActive": true
+        },
+        {
+          "menuId": "688397b92ee578dafb842629",
+          "name": "Bluepine",
+          "isActive": true
+        },
+        {
+          "menuId": "6883972f2ee578dafb84254b",
+          "name": "Cinnamout",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee6a5059c9d50587b5759e",
+          "name": "CO2",
+          "isActive": false
+        },
+        {
+          "menuId": "688397522ee578dafb842595",
+          "name": "Cocoberries",
+          "isActive": true
+        },
+        {
+          "menuId": "688397092ee578dafb842501",
+          "name": "Darkrose",
+          "isActive": true
+        },
+        {
+          "menuId": "6883971d2ee578dafb842526",
+          "name": "Greenpeace",
+          "isActive": true
+        },
+        {
+          "menuId": "688397a12ee578dafb842604",
+          "name": "Mokbar",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee6afc59c9d50587b57a79",
+          "name": "Mokbar",
+          "isActive": true
+        },
+        {
+          "menuId": "688396802ee578dafb842492",
+          "name": "Peachresso",
+          "isActive": true
+        },
+        {
+          "menuId": "6883969e2ee578dafb8424b7",
+          "name": "Romano",
+          "isActive": true
+        },
+        {
+          "menuId": "688397872ee578dafb8425df",
+          "name": "Rosepine",
+          "isActive": true
+        },
+        {
+          "menuId": "688397432ee578dafb842570",
+          "name": "Serberries",
+          "isActive": true
+        },
+        {
+          "menuId": "6883976e2ee578dafb8425ba",
+          "name": "Yellowflow",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Other"
+      ],
+      "menuCount": 8,
+      "menus": [
+        {
+          "menuId": "68ee7c3e59c9d50587b5965b",
+          "name": "Chocolate Bottle",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee7bfb59c9d50587b59599",
+          "name": "Hellbraun Bottle",
+          "isActive": true
+        },
+        {
+          "menuId": "68f6f7351f120575a3f2f86e",
+          "name": "Ice Matcha",
+          "isActive": true
+        },
+        {
+          "menuId": "6884039f6c7b0a46fa4fa1cb",
+          "name": "Matcha",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee7c1d59c9d50587b595fa",
+          "name": "Matcha Bottle",
+          "isActive": true
+        },
+        {
+          "menuId": "69f5c7a56e2a1d594c06b08d",
+          "name": "Served Buffeed",
+          "isActive": true
+        },
+        {
+          "menuId": "688403c26c7b0a46fa4fa1ec",
+          "name": "Sugus",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee6d8559c9d50587b58406",
+          "name": "Teh",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Signature"
+      ],
+      "menuCount": 5,
+      "menus": [
+        {
+          "menuId": "68999d400f7e37714213f5aa",
+          "name": "Baraja Latte",
+          "isActive": true
+        },
+        {
+          "menuId": "6899994b0f7e37714213f3e5",
+          "name": "Choco Aren",
+          "isActive": true
+        },
+        {
+          "menuId": "68999dd20f7e37714213f770",
+          "name": "Dunkel Braun",
+          "isActive": true
+        },
+        {
+          "menuId": "6a87ce83cbdbc52894dcb95e",
+          "name": "dunkel braun 250ml",
+          "isActive": true
+        },
+        {
+          "menuId": "68999da20f7e37714213f68d",
+          "name": "HellBraun",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "Tea & Spirit"
+      ],
+      "menuCount": 14,
+      "menus": [
+        {
+          "menuId": "68ee6ff359c9d50587b58d6c",
+          "name": "Blue Freeze",
+          "isActive": true
+        },
+        {
+          "menuId": "688407a36c7b0a46fa4fa2b8",
+          "name": "Ginger Hole",
+          "isActive": true
+        },
+        {
+          "menuId": "688408926c7b0a46fa4fa383",
+          "name": "Ginger La Mentea",
+          "isActive": true
+        },
+        {
+          "menuId": "688407ec6c7b0a46fa4fa2f2",
+          "name": "Hawaian Tea",
+          "isActive": true
+        },
+        {
+          "menuId": "6a0c0177784275b7031a188e",
+          "name": "HMT - Lemon Tea",
+          "isActive": false
+        },
+        {
+          "menuId": "6a0c0059784275b7031a0ae7",
+          "name": "HMT1 - Lychee Tea",
+          "isActive": false
+        },
+        {
+          "menuId": "6884078b6c7b0a46fa4fa29b",
+          "name": "Honey Lime Tea",
+          "isActive": true
+        },
+        {
+          "menuId": "697314094a919f0e319bf7c3",
+          "name": "Infused Water",
+          "isActive": true
+        },
+        {
+          "menuId": "688407616c7b0a46fa4fa261",
+          "name": "Lemon Tea",
+          "isActive": true
+        },
+        {
+          "menuId": "688408596c7b0a46fa4fa349",
+          "name": "Lychee Tea",
+          "isActive": true
+        },
+        {
+          "menuId": "688407b96c7b0a46fa4fa2d5",
+          "name": "Markisa Tea",
+          "isActive": true
+        },
+        {
+          "menuId": "688408036c7b0a46fa4fa30f",
+          "name": "Mojito Lychee",
+          "isActive": true
+        },
+        {
+          "menuId": "688408416c7b0a46fa4fa32c",
+          "name": "Mojito Omar",
+          "isActive": true
+        },
+        {
+          "menuId": "6884087c6c7b0a46fa4fa366",
+          "name": "Strawberry Blast",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "minuman",
+      "categoryPath": [
+        "White Coffee"
+      ],
+      "menuCount": 17,
+      "menus": [
+        {
+          "menuId": "6a24dec7784275b703300cb6",
+          "name": "Butterscotch Latte",
+          "isActive": true
+        },
+        {
+          "menuId": "688393202ee578dafb8420a9",
+          "name": "Buttersweet Latte",
+          "isActive": true
+        },
+        {
+          "menuId": "6883921e2ee578dafb841f61",
+          "name": "Cafe Latte",
+          "isActive": true
+        },
+        {
+          "menuId": "688393d92ee578dafb84219f",
+          "name": "Cappucino",
+          "isActive": true
+        },
+        {
+          "menuId": "6883925b2ee578dafb841fb3",
+          "name": "Caramel Latte",
+          "isActive": true
+        },
+        {
+          "menuId": "688394522ee578dafb842243",
+          "name": "Creme Brulee",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee70f759c9d50587b58f82",
+          "name": "Creme Brulee",
+          "isActive": true
+        },
+        {
+          "menuId": "69ef10cd6e2a1d594c89f0ff",
+          "name": "Dirty Latte",
+          "isActive": true
+        },
+        {
+          "menuId": "688393622ee578dafb8420fb",
+          "name": "Hazelnut Latte",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee733359c9d50587b59538",
+          "name": "Hellbraun 12oz",
+          "isActive": true
+        },
+        {
+          "menuId": "6883946e2ee578dafb84226c",
+          "name": "Magic",
+          "isActive": true
+        },
+        {
+          "menuId": "6883940e2ee578dafb8421f1",
+          "name": "Moccacino",
+          "isActive": true
+        },
+        {
+          "menuId": "688394362ee578dafb84221a",
+          "name": "Piccolo",
+          "isActive": true
+        },
+        {
+          "menuId": "688392a72ee578dafb842005",
+          "name": "Salt Caramel Latte",
+          "isActive": true
+        },
+        {
+          "menuId": "6883939e2ee578dafb84214d",
+          "name": "Tiramisu Latte",
+          "isActive": true
+        },
+        {
+          "menuId": "688392e72ee578dafb842057",
+          "name": "Vanilla Latte",
+          "isActive": true
+        },
+        {
+          "menuId": "68ee714a59c9d50587b59042",
+          "name": "Vietnamese Coffee",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "mainCategory": "snack",
+      "categoryPath": [
+        "Asian"
+      ],
+      "menuCount": 1,
+      "menus": [
+        {
+          "menuId": "6a2375ea784275b70309295a",
+          "name": "PROMO",
+          "isActive": true
+        }
+      ]
+    }
+  ],
+  "promoTaxonomy": [],
+  "autoPromoTaxonomy": [
+    {
+      "promoType": "bundling",
+      "consumerType": "all",
+      "status": "active",
+      "count": 10,
+      "autoPromos": [
+        {
+          "id": "6a4b03dbec64615bc68d2a72",
+          "name": "NOBAR BOLA GEMBIRA 1",
+          "discountType": null,
+          "discount": 4000,
+          "bundlePrice": 75000,
+          "validFrom": "2026-07-05T17:00:00+00:00",
+          "validTo": "2026-12-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e407a98111bba0e17c09",
+              "name": "Tahu Lada Garam",
+              "isActive": true
+            },
+            {
+              "menuId": "6883921e2ee578dafb841f61",
+              "name": "Cafe Latte",
+              "isActive": true
+            },
+            {
+              "menuId": "6a4b0308ec64615bc68d2518",
+              "name": "paket bola gembira",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a4b0422ec64615bc68d2b71",
+          "name": "NOBAR BOLA GEMBIRA 2",
+          "discountType": null,
+          "discount": 2000,
+          "bundlePrice": 75000,
+          "validFrom": "2026-07-05T17:00:00+00:00",
+          "validTo": "2026-12-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e743a98111bba0e17e36",
+              "name": "Banana Fritter",
+              "isActive": true
+            },
+            {
+              "menuId": "688393d92ee578dafb84219f",
+              "name": "Cappucino",
+              "isActive": true
+            },
+            {
+              "menuId": "6a4b0308ec64615bc68d2518",
+              "name": "paket bola gembira",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a33d32fec64615bc6a6a489",
+          "name": "PAKET 1 BARAYA",
+          "discountType": null,
+          "discount": 18000,
+          "bundlePrice": 100000,
+          "validFrom": "2026-06-17T17:00:00+00:00",
+          "validTo": "2026-12-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e054a98111bba0e17719",
+              "name": "Nasi Ayam Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "688408036c7b0a46fa4fa30f",
+              "name": "Mojito Lychee",
+              "isActive": true
+            },
+            {
+              "menuId": "6a33d236ec64615bc6a6a0f7",
+              "name": "BARAYA FUN GAMES",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a33d375ec64615bc6a6a550",
+          "name": "PAKET 2 BARAYA",
+          "discountType": null,
+          "discount": 19000,
+          "bundlePrice": 110000,
+          "validFrom": "2026-06-17T17:00:00+00:00",
+          "validTo": "2026-12-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "687b8e6ed0f4430248d0a4f9",
+              "name": "Nasi Goreng La Baraja",
+              "isActive": true
+            },
+            {
+              "menuId": "688408416c7b0a46fa4fa32c",
+              "name": "Mojito Omar",
+              "isActive": true
+            },
+            {
+              "menuId": "6a33d236ec64615bc6a6a0f7",
+              "name": "BARAYA FUN GAMES",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a2374c2784275b7030925f4",
+          "name": "PAKET HEMAT 1",
+          "discountType": null,
+          "discount": 5001,
+          "bundlePrice": 63000,
+          "validFrom": "2026-06-05T00:00:00+00:00",
+          "validTo": "2026-12-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e054a98111bba0e17719",
+              "name": "Nasi Ayam Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "688408596c7b0a46fa4fa349",
+              "name": "Lychee Tea",
+              "isActive": true
+            },
+            {
+              "menuId": "6a2375ea784275b70309295a",
+              "name": "PROMO",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a237517784275b7030926bb",
+          "name": "PAKET HEMAT 2",
+          "discountType": null,
+          "discount": 6001,
+          "bundlePrice": 75500,
+          "validFrom": "2026-06-05T00:00:00+00:00",
+          "validTo": "2026-12-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e0b0a98111bba0e1775e",
+              "name": "Nasi Bebek Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "688408596c7b0a46fa4fa349",
+              "name": "Lychee Tea",
+              "isActive": true
+            },
+            {
+              "menuId": "6a2375ea784275b70309295a",
+              "name": "PROMO",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a237570784275b703092790",
+          "name": "PAKET HEMAT 3",
+          "discountType": null,
+          "discount": 5001,
+          "bundlePrice": 61000,
+          "validFrom": "2026-06-05T00:00:00+00:00",
+          "validTo": "2026-12-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "68e9f95bf5a9ece39ae09ce4",
+              "name": "Beef Black Pepper",
+              "isActive": true
+            },
+            {
+              "menuId": "688407616c7b0a46fa4fa261",
+              "name": "Lemon Tea",
+              "isActive": true
+            },
+            {
+              "menuId": "6a2375ea784275b70309295a",
+              "name": "PROMO",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a3e84fbec64615bc6769ef1",
+          "name": "PAKET YOGA",
+          "discountType": null,
+          "discount": 5000,
+          "bundlePrice": 30000,
+          "validFrom": "2026-06-24T00:00:00+00:00",
+          "validTo": "2026-12-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6a1a8b99784275b703425cac",
+              "name": "RICE BOWL CHICKEN KARAGE SALAD",
+              "isActive": true
+            },
+            {
+              "menuId": "68edd61e577b613cd865728e",
+              "name": "Mineral Water",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a2d5edbec64615bc62b6950",
+          "name": "POUNDFITT FITNESS PLUSS",
+          "discountType": null,
+          "discount": 10000,
+          "bundlePrice": 25000,
+          "validFrom": "2026-06-11T00:00:00+00:00",
+          "validTo": "2026-12-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6a1a8b99784275b703425cac",
+              "name": "RICE BOWL CHICKEN KARAGE SALAD",
+              "isActive": true
+            },
+            {
+              "menuId": "68edd61e577b613cd865728e",
+              "name": "Mineral Water",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a13e726784275b703bc41f5",
+          "name": "Prewedding Photo Package",
+          "discountType": null,
+          "discount": 163636,
+          "bundlePrice": 636364,
+          "validFrom": "2026-05-24T00:00:00+00:00",
+          "validTo": "2026-12-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6a140a9d784275b703be2b83",
+              "name": "BZRM - Lechee Tea",
+              "isActive": true
+            },
+            {
+              "menuId": "6a140ae7784275b703be2be0",
+              "name": "BZRM - French Fries/Banana Fritter",
+              "isActive": false
+            },
+            {
+              "menuId": "6a13a738784275b703b8befe",
+              "name": "Prewedding Photo Package",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "promoType": "bundling",
+      "consumerType": "all",
+      "status": "inactive",
+      "count": 30,
+      "autoPromos": [
+        {
+          "id": "6a5daeaeec64615bc6f88098",
+          "name": "Event waves studio",
+          "discountType": null,
+          "discount": 13000,
+          "bundlePrice": 70000,
+          "validFrom": "2026-07-19T17:00:00+00:00",
+          "validTo": "2026-07-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6a1832be784275b7031054ae",
+              "name": "Snack Box",
+              "isActive": true
+            },
+            {
+              "menuId": "68ee733359c9d50587b59538",
+              "name": "Hellbraun 12oz",
+              "isActive": true
+            },
+            {
+              "menuId": "68ee61863ef5025363beeca7",
+              "name": "Rice Bowl Ayam saus BBQ + jukut goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "697314094a919f0e319bf7c3",
+              "name": "Infused Water",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a646437ec64615bc671626e",
+          "name": "EVENT YOGA",
+          "discountType": null,
+          "discount": 3001,
+          "bundlePrice": 25000,
+          "validFrom": "2026-07-24T17:00:00+00:00",
+          "validTo": "2026-07-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "688408596c7b0a46fa4fa349",
+              "name": "Lychee Tea",
+              "isActive": true
+            },
+            {
+              "menuId": "6a2375ea784275b70309295a",
+              "name": "PROMO",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a1831c3784275b7031034ac",
+          "name": "Fitnes Yoga",
+          "discountType": null,
+          "discount": 3000,
+          "bundlePrice": 25000,
+          "validFrom": "2026-05-26T00:00:00+00:00",
+          "validTo": "2026-06-30T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6a1832a6784275b70310545e",
+              "name": "Nasi Box",
+              "isActive": true
+            },
+            {
+              "menuId": "696dd6e15b8ac849f21c977f",
+              "name": "BZRM - Mineral Water Event",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "69be9a8097b180694b3e1afd",
+          "name": "Halal Bihalal 10 Orang",
+          "discountType": null,
+          "discount": 20500,
+          "bundlePrice": 795000,
+          "validFrom": "2026-03-20T00:00:00+00:00",
+          "validTo": "2026-04-05T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881bf6aa98111bba0e1719a",
+              "name": "Tongseng Kambing Muda + Nasi",
+              "isActive": true
+            },
+            {
+              "menuId": "6881c03ba98111bba0e171df",
+              "name": "Nasi Sate Maranggi With Salad",
+              "isActive": true
+            },
+            {
+              "menuId": "6881ddbda98111bba0e175b1",
+              "name": "Tom Yam",
+              "isActive": true
+            },
+            {
+              "menuId": "6881c142a98111bba0e17224",
+              "name": "Nasi Sop Buntut",
+              "isActive": true
+            },
+            {
+              "menuId": "68ee694459c9d50587b57095",
+              "name": "Nasi Empal Blotong",
+              "isActive": true
+            },
+            {
+              "menuId": "68ee691359c9d50587b56ff3",
+              "name": "Nasi Empal Asem",
+              "isActive": true
+            },
+            {
+              "menuId": "6883971d2ee578dafb842526",
+              "name": "Greenpeace",
+              "isActive": true
+            },
+            {
+              "menuId": "688397432ee578dafb842570",
+              "name": "Serberries",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "69be99d197b180694b3dfdcc",
+          "name": "Halal Bihalal 3 Orang",
+          "discountType": null,
+          "discount": 20000,
+          "bundlePrice": 219000,
+          "validFrom": "2026-03-21T00:00:00+00:00",
+          "validTo": "2026-04-05T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881bc79a98111bba0e16f52",
+              "name": "Nasi Jamblang Paru Balado",
+              "isActive": true
+            },
+            {
+              "menuId": "68ee68f859c9d50587b56f51",
+              "name": "Nasi Empal Gentong",
+              "isActive": true
+            },
+            {
+              "menuId": "6881c259a98111bba0e17269",
+              "name": "Nasi Sop Buntut Bakar",
+              "isActive": true
+            },
+            {
+              "menuId": "688408036c7b0a46fa4fa30f",
+              "name": "Mojito Lychee",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "69be9c8b97b180694b3ee22f",
+          "name": "Halal Bihalal 5 Orang",
+          "discountType": null,
+          "discount": 20107,
+          "bundlePrice": 359893,
+          "validFrom": "2026-03-20T00:00:00+00:00",
+          "validTo": "2026-04-05T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881bc79a98111bba0e16f52",
+              "name": "Nasi Jamblang Paru Balado",
+              "isActive": true
+            },
+            {
+              "menuId": "68ee694459c9d50587b57095",
+              "name": "Nasi Empal Blotong",
+              "isActive": true
+            },
+            {
+              "menuId": "68ee650b5584de0b624224d0",
+              "name": "Nasi Goreng Rawon",
+              "isActive": true
+            },
+            {
+              "menuId": "6881be85a98111bba0e17021",
+              "name": "Nasi Lengko Ayam Bakar Madu",
+              "isActive": true
+            },
+            {
+              "menuId": "688408416c7b0a46fa4fa32c",
+              "name": "Mojito Omar",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "69be9c2c97b180694b3eb73d",
+          "name": "Halal Bihalal 7 Orang",
+          "discountType": null,
+          "discount": 14000,
+          "bundlePrice": 595000,
+          "validFrom": "2026-03-20T00:00:00+00:00",
+          "validTo": "2026-04-05T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881bf6aa98111bba0e1719a",
+              "name": "Tongseng Kambing Muda + Nasi",
+              "isActive": true
+            },
+            {
+              "menuId": "68ee691359c9d50587b56ff3",
+              "name": "Nasi Empal Asem",
+              "isActive": true
+            },
+            {
+              "menuId": "68de2d05ae237d1b96d86f16",
+              "name": "Nasi Jamblang Sirloin Balado",
+              "isActive": true
+            },
+            {
+              "menuId": "6881c259a98111bba0e17269",
+              "name": "Nasi Sop Buntut Bakar",
+              "isActive": true
+            },
+            {
+              "menuId": "688408416c7b0a46fa4fa32c",
+              "name": "Mojito Omar",
+              "isActive": true
+            },
+            {
+              "menuId": "688407616c7b0a46fa4fa261",
+              "name": "Lemon Tea",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a5f5977ec64615bc61342b4",
+          "name": "Menu Buffed",
+          "discountType": null,
+          "discount": 23000,
+          "bundlePrice": 35000,
+          "validFrom": "2026-07-20T17:00:00+00:00",
+          "validTo": "2026-07-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "68edfc92b2093a54623a6d13",
+              "name": "Add Rice",
+              "isActive": true
+            },
+            {
+              "menuId": "6a0c0024784275b7031a0a8d",
+              "name": "BZRM - Ayam bakar + lalapan + sambal",
+              "isActive": true
+            },
+            {
+              "menuId": "697314094a919f0e319bf7c3",
+              "name": "Infused Water",
+              "isActive": true
+            },
+            {
+              "menuId": "6a1832be784275b7031054ae",
+              "name": "Snack Box",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a81b0eacbdbc52894b81de7",
+          "name": "Menu Spesial HUT",
+          "discountType": null,
+          "discount": 8000,
+          "bundlePrice": 65000,
+          "validFrom": "2026-08-14T00:00:00+00:00",
+          "validTo": "2026-08-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6a81afd1cbdbc52894b81514",
+              "name": "Udang Bakar Caruban",
+              "isActive": true
+            },
+            {
+              "menuId": "6a81b031cbdbc52894b81931",
+              "name": "Malaka",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "69c72d5970e5ae945cc79ae8",
+          "name": "PAKET BUNDLING 1",
+          "discountType": null,
+          "discount": 20000,
+          "bundlePrice": 35000,
+          "validFrom": "2026-03-26T00:00:00+00:00",
+          "validTo": "2026-03-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e743a98111bba0e17e36",
+              "name": "Banana Fritter",
+              "isActive": true
+            },
+            {
+              "menuId": "6881b3f2a98111bba0e1686f",
+              "name": "Americano Classic",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "69c72d9470e5ae945cc79b87",
+          "name": "PAKET BUNDLING 2",
+          "discountType": null,
+          "discount": 27000,
+          "bundlePrice": 35000,
+          "validFrom": "2026-03-26T00:00:00+00:00",
+          "validTo": "2026-03-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e407a98111bba0e17c09",
+              "name": "Tahu Lada Garam",
+              "isActive": true
+            },
+            {
+              "menuId": "68838ee62ee578dafb841dd2",
+              "name": "Long Black",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6999445929052fc1a0540c96",
+          "name": "Paket Hemat 1",
+          "discountType": null,
+          "discount": 5000,
+          "bundlePrice": 54000,
+          "validFrom": "2026-05-18T00:00:00+00:00",
+          "validTo": "2026-05-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6a0c0024784275b7031a0a8d",
+              "name": "BZRM - Ayam bakar + lalapan + sambal",
+              "isActive": true
+            },
+            {
+              "menuId": "6a0c0059784275b7031a0ae7",
+              "name": "HMT1 - Lychee Tea",
+              "isActive": false
+            }
+          ]
+        },
+        {
+          "id": "69d34d846e2a1d594c5f896d",
+          "name": "Paket Hemat 1",
+          "discountType": null,
+          "discount": 5000,
+          "bundlePrice": 54000,
+          "validFrom": "2026-04-01T00:00:00+00:00",
+          "validTo": "2026-04-30T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e054a98111bba0e17719",
+              "name": "Nasi Ayam Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "688408596c7b0a46fa4fa349",
+              "name": "Lychee Tea",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6999447929052fc1a0540cd3",
+          "name": "Paket Hemat 2",
+          "discountType": null,
+          "discount": 6000,
+          "bundlePrice": 65000,
+          "validFrom": "2026-05-18T00:00:00+00:00",
+          "validTo": "2026-05-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6a0c0116784275b7031a17b1",
+              "name": "HMT - Nasi Bebek Greng",
+              "isActive": false
+            },
+            {
+              "menuId": "6a0c0059784275b7031a0ae7",
+              "name": "HMT1 - Lychee Tea",
+              "isActive": false
+            }
+          ]
+        },
+        {
+          "id": "69d34dbf6e2a1d594c5f89fc",
+          "name": "Paket Hemat 2",
+          "discountType": null,
+          "discount": 6000,
+          "bundlePrice": 65000,
+          "validFrom": "2026-04-01T00:00:00+00:00",
+          "validTo": "2026-04-30T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e0b0a98111bba0e1775e",
+              "name": "Nasi Bebek Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "688408596c7b0a46fa4fa349",
+              "name": "Lychee Tea",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "699944a129052fc1a0540d13",
+          "name": "Paket Hemat 3",
+          "discountType": null,
+          "discount": 4000,
+          "bundlePrice": 53000,
+          "validFrom": "2026-05-18T00:00:00+00:00",
+          "validTo": "2026-05-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6a0c0152784275b7031a1845",
+              "name": "HMT - Beef Black Pepper",
+              "isActive": false
+            },
+            {
+              "menuId": "6a0c0177784275b7031a188e",
+              "name": "HMT - Lemon Tea",
+              "isActive": false
+            }
+          ]
+        },
+        {
+          "id": "69d34dff6e2a1d594c5f8a9f",
+          "name": "Paket Hemat 3",
+          "discountType": null,
+          "discount": 4000,
+          "bundlePrice": 53000,
+          "validFrom": "2026-04-01T00:00:00+00:00",
+          "validTo": "2026-04-30T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "68e9f95bf5a9ece39ae09ce4",
+              "name": "Beef Black Pepper",
+              "isActive": true
+            },
+            {
+              "menuId": "688407616c7b0a46fa4fa261",
+              "name": "Lemon Tea",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6999421d29052fc1a0540a65",
+          "name": "PAKET IFTAR BER 10",
+          "discountType": null,
+          "discount": 20000,
+          "bundlePrice": 710000,
+          "validFrom": "2026-02-18T00:00:00+00:00",
+          "validTo": "2026-03-21T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e054a98111bba0e17719",
+              "name": "Nasi Ayam Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "6881e0b0a98111bba0e1775e",
+              "name": "Nasi Bebek Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "687b8fb2d0f4430248d0a534",
+              "name": "Nasi Goreng Seafood",
+              "isActive": true
+            },
+            {
+              "menuId": "69158a2bffd3308cf711454c",
+              "name": "Nasi Sop Iga",
+              "isActive": true
+            },
+            {
+              "menuId": "6884078b6c7b0a46fa4fa29b",
+              "name": "Honey Lime Tea",
+              "isActive": true
+            },
+            {
+              "menuId": "6883971d2ee578dafb842526",
+              "name": "Greenpeace",
+              "isActive": true
+            },
+            {
+              "menuId": "688408036c7b0a46fa4fa30f",
+              "name": "Mojito Lychee",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "69993f4629052fc1a05408c7",
+          "name": "PAKET IFTAR BER 2",
+          "discountType": null,
+          "discount": 20000,
+          "bundlePrice": 143000,
+          "validFrom": "2026-02-18T00:00:00+00:00",
+          "validTo": "2026-03-21T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881c142a98111bba0e17224",
+              "name": "Nasi Sop Buntut",
+              "isActive": true
+            },
+            {
+              "menuId": "6881e0b0a98111bba0e1775e",
+              "name": "Nasi Bebek Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "6884078b6c7b0a46fa4fa29b",
+              "name": "Honey Lime Tea",
+              "isActive": true
+            },
+            {
+              "menuId": "6883971d2ee578dafb842526",
+              "name": "Greenpeace",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "69993fab29052fc1a054092c",
+          "name": "PAKET IFTAR BER 4",
+          "discountType": null,
+          "discount": 20000,
+          "bundlePrice": 282000,
+          "validFrom": "2026-02-18T00:00:00+00:00",
+          "validTo": "2026-03-21T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e054a98111bba0e17719",
+              "name": "Nasi Ayam Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "6881c142a98111bba0e17224",
+              "name": "Nasi Sop Buntut",
+              "isActive": true
+            },
+            {
+              "menuId": "6884078b6c7b0a46fa4fa29b",
+              "name": "Honey Lime Tea",
+              "isActive": true
+            },
+            {
+              "menuId": "6883971d2ee578dafb842526",
+              "name": "Greenpeace",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "699940e529052fc1a05409a3",
+          "name": "PAKET IFTAR BER 6",
+          "discountType": null,
+          "discount": 20000,
+          "bundlePrice": 454500,
+          "validFrom": "2026-02-18T00:00:00+00:00",
+          "validTo": "2026-03-21T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e054a98111bba0e17719",
+              "name": "Nasi Ayam Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "6881e0b0a98111bba0e1775e",
+              "name": "Nasi Bebek Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "6884078b6c7b0a46fa4fa29b",
+              "name": "Honey Lime Tea",
+              "isActive": true
+            },
+            {
+              "menuId": "6883971d2ee578dafb842526",
+              "name": "Greenpeace",
+              "isActive": true
+            },
+            {
+              "menuId": "69158a2bffd3308cf711454c",
+              "name": "Nasi Sop Iga",
+              "isActive": true
+            },
+            {
+              "menuId": "688408036c7b0a46fa4fa30f",
+              "name": "Mojito Lychee",
+              "isActive": true
+            },
+            {
+              "menuId": "6881bf6aa98111bba0e1719a",
+              "name": "Tongseng Kambing Muda + Nasi",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6992717311241a843502ba20",
+          "name": "Paket Imlek",
+          "discountType": null,
+          "discount": 9499,
+          "bundlePrice": 65501,
+          "validFrom": "2026-02-15T17:00:00+00:00",
+          "validTo": "2026-02-18T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6992707b11241a843502b580",
+              "name": "Mie Koclok Buah Naga",
+              "isActive": true
+            },
+            {
+              "menuId": "6884087c6c7b0a46fa4fa366",
+              "name": "Strawberry Blast",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a63201dec64615bc65b0649",
+          "name": "Paket KCB",
+          "discountType": null,
+          "discount": 7000,
+          "bundlePrice": 38000,
+          "validFrom": "2026-07-23T17:00:00+00:00",
+          "validTo": "2026-07-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e471a98111bba0e17c4e",
+              "name": "French Fries",
+              "isActive": true
+            },
+            {
+              "menuId": "697314094a919f0e319bf7c3",
+              "name": "Infused Water",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6a632449ec64615bc65b35ab",
+          "name": "Paket Purwacaraka",
+          "discountType": null,
+          "discount": 0,
+          "bundlePrice": 40000,
+          "validFrom": "2026-07-23T00:00:00+00:00",
+          "validTo": "2026-07-31T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "68ee614e3ef5025363beec9a",
+              "name": "Rice Bowl chicken katsu saus mentai + telor 1/2 + caisim goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "68edd61e577b613cd865728e",
+              "name": "Mineral Water",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6999428429052fc1a0540af1",
+          "name": "Paket Sahur Ber 3",
+          "discountType": null,
+          "discount": 20000,
+          "bundlePrice": 176000,
+          "validFrom": "2026-02-18T00:00:00+00:00",
+          "validTo": "2026-03-21T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e054a98111bba0e17719",
+              "name": "Nasi Ayam Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "6881c142a98111bba0e17224",
+              "name": "Nasi Sop Buntut",
+              "isActive": true
+            },
+            {
+              "menuId": "688407616c7b0a46fa4fa261",
+              "name": "Lemon Tea",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "699942e329052fc1a0540b7e",
+          "name": "Paket Sahur Ber 5",
+          "discountType": null,
+          "discount": 20000,
+          "bundlePrice": 339000,
+          "validFrom": "2026-02-18T00:00:00+00:00",
+          "validTo": "2026-03-21T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e054a98111bba0e17719",
+              "name": "Nasi Ayam Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "6881e0b0a98111bba0e1775e",
+              "name": "Nasi Bebek Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "69158a2bffd3308cf711454c",
+              "name": "Nasi Sop Iga",
+              "isActive": true
+            },
+            {
+              "menuId": "6881c142a98111bba0e17224",
+              "name": "Nasi Sop Buntut",
+              "isActive": true
+            },
+            {
+              "menuId": "6884078b6c7b0a46fa4fa29b",
+              "name": "Honey Lime Tea",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "6999441329052fc1a0540c54",
+          "name": "Paket Sahur Ber 7",
+          "discountType": null,
+          "discount": 20000,
+          "bundlePrice": 462000,
+          "validFrom": "2026-02-18T00:00:00+00:00",
+          "validTo": "2026-03-21T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6881e054a98111bba0e17719",
+              "name": "Nasi Ayam Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "6881e0b0a98111bba0e1775e",
+              "name": "Nasi Bebek Goreng",
+              "isActive": true
+            },
+            {
+              "menuId": "6881de6fa98111bba0e175f6",
+              "name": "Nasi Goreng Kampung",
+              "isActive": true
+            },
+            {
+              "menuId": "6881c142a98111bba0e17224",
+              "name": "Nasi Sop Buntut",
+              "isActive": true
+            },
+            {
+              "menuId": "6884078b6c7b0a46fa4fa29b",
+              "name": "Honey Lime Tea",
+              "isActive": true
+            },
+            {
+              "menuId": "688407616c7b0a46fa4fa261",
+              "name": "Lemon Tea",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "69fd8e63784275b703ee20c4",
+          "name": "WFC PACKAGE 1",
+          "discountType": null,
+          "discount": 7000,
+          "bundlePrice": 45000,
+          "validFrom": "2026-05-07T00:00:00+00:00",
+          "validTo": "2026-06-30T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "688343272ee578dafb840c28",
+              "name": "Croissant Butter",
+              "isActive": true
+            },
+            {
+              "menuId": "6881b3f2a98111bba0e1686f",
+              "name": "Americano Classic",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "69fd8eba784275b703ee2180",
+          "name": "WFC PACKAGE 2",
+          "discountType": null,
+          "discount": 5560,
+          "bundlePrice": 50000,
+          "validFrom": "2026-05-07T00:00:00+00:00",
+          "validTo": "2026-06-30T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "68833ddc2ee578dafb8406a4",
+              "name": "Japanese Cheesecake",
+              "isActive": true
+            },
+            {
+              "menuId": "6881b3f2a98111bba0e1686f",
+              "name": "Americano Classic",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "id": "69fd8f2c784275b703ee22c9",
+          "name": "WFC PACKAGE 3",
+          "discountType": null,
+          "discount": 3000,
+          "bundlePrice": 55000,
+          "validFrom": "2026-05-07T00:00:00+00:00",
+          "validTo": "2026-06-30T00:00:00+00:00",
+          "outletCount": 1,
+          "relatedMenus": [
+            {
+              "menuId": "6979b66811241a84353d9feb",
+              "name": "Almond Croissant",
+              "isActive": true
+            },
+            {
+              "menuId": "6881b3f2a98111bba0e1686f",
+              "name": "Americano Classic",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "voucherTaxonomy": [
+    {
+      "discountType": "percentage",
+      "customerType": "all",
+      "status": "expired",
+      "count": 2,
+      "vouchers": [
+        {
+          "id": "696839f27c41492836c5d075",
+          "name": "Custom 10%",
+          "discountAmount": 10,
+          "discountType": "percentage",
+          "customerType": "all",
+          "validFrom": "2026-01-13T17:00:00+00:00",
+          "validTo": "2026-01-20T16:59:00+00:00",
+          "description": "",
+          "quota": 100,
+          "oneTimeUse": false,
+          "applicableOutletCount": 1
+        },
+        {
+          "id": "6968396f7c41492836c5cff9",
+          "name": "Custom 5%",
+          "discountAmount": 5,
+          "discountType": "percentage",
+          "customerType": "all",
+          "validFrom": "2026-01-13T17:00:00+00:00",
+          "validTo": "2026-01-19T17:00:00+00:00",
+          "description": "",
+          "quota": 100,
+          "oneTimeUse": false,
+          "applicableOutletCount": 1
+        }
+      ]
+    }
+  ],
+  "menuCampaignRelationship": "Promo/Voucher hanya terkait outlet; AutoPromo dapat terkait menu. Taksonomi menu dibuat dari kategori dan nama menu yang berulang tidak dihapus."
+}

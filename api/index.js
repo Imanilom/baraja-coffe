@@ -69,6 +69,7 @@ import { setupPaymentExpiryMonitor } from './services/paymentExpiryMonitor.js';
 import chatbotRoutes from './routes/chatbot.routes.js';
 import customerProfileRoutes from './routes/customerProfile.routes.js';
 import customerDisplayRoutes from './routes/customerDisplay.routes.js';
+import barajaStoreRoutes from './routes/barajaStore.routes.js';
 
 dotenv.config();
 
@@ -152,6 +153,7 @@ app.use('/api/accounting', AccountingRoutes);
 app.use('/api/chatbot', chatbotRoutes);
 app.use('/api/customer-profiles', customerProfileRoutes);
 app.use('/api/customer-display', customerDisplayRoutes);
+app.use('/api/store', barajaStoreRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/warehouses', warehouseRoutes);
 app.use('/api/roles', roleRoutes);

@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tester BTN QRIS</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #17211b;
+      background: #f3f6f4;
+    }
+
+    body {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 32px 16px;
+    }
+
+    main {
+      padding: 24px;
+      border: 1px solid #dce5df;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 8px 24px #17211b0d;
+    }
+
+    h1 { margin-top: 0; }
+    h2 { margin-top: 28px; font-size: 1.15rem; }
+
+    label {
+      display: block;
+      margin: 16px 0 6px;
+      font-weight: 600;
+    }
+
+    input {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #bdcbc1;
+      border-radius: 7px;
+      font: inherit;
+    }
+
+    select {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #bdcbc1;
+      border-radius: 7px;
+      background: #fff;
+      font: inherit;
+    }
+
+    button {
+      margin-top: 16px;
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 7px;
+      color: #fff;
+      background: #187447;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled { opacity: .6; cursor: wait; }
+    .hint { color: #526158; font-size: .92rem; }
+    .warning {
+      padding: 12px;
+      border-left: 4px solid #d39419;
+      background: #fff8e8;
+    }
+
+    #qr-code {
+      display: flex;
+      justify-content: center;
+      min-height: 24px;
+      margin: 16px 0;
+    }
+
+    #qr-code img, #qr-code canvas { max-width: 100%; }
+
+    pre {
+      overflow: auto;
+      padding: 14px;
+      border-radius: 7px;
+      background: #f1f4f2;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Simulasi Pembayaran Order BTN QRIS</h1>
+    <p class="hint">Halaman ini membuat order App uji melalui <code>POST /api/unified-order</code>, menerima order ID otomatis, lalu membuat QR BTN QRIS dan mengecek status pembayaran.</p>
+    <p class="warning"><strong>Order yang dibuat tersimpan di database dan dapat memengaruhi stok/proses outlet. QR dapat menerima pembayaran sungguhan.</strong> Gunakan server sandbox dan pastikan merchant serta jalur test payer telah dikonfirmasi BTN. QR sandbox sebelumnya menampilkan merchant <strong>RTU 2</strong>; jangan bayar dengan aplikasi bank/e-wallet sungguhan tanpa konfirmasi BTN. Jangan kirim ulang setelah timeout atau error hingga order dan payment diperiksa.</p>
+    <p class="warning"><strong>Jika aplikasi payer menolak dengan “merchant tidak ditemukan”</strong>, jangan scan ulang atau buat QR baru dulu. Minta BTN mengonfirmasi bahwa merchant dan terminal ID terdaftar/aktif untuk environment sandbox, serta aplikasi payer yang digunakan memang jalur testing resmi BTN. Status <code>4045101 Transaction Not Found</code> berarti BTN tidak menemukan transaksi untuk referensi query itu; jika pembayaran ditolak sebelum selesai, status tersebut bukan konfirmasi pembayaran.</p>
+    <p class="hint">Agar callback bisa mengubah status Payment, BTN harus mengirim notifikasi ke HTTPS server Baraja yang dapat diakses publik. Error <code>5005200 Callback authentication is not configured</code> berarti konfigurasi callback tidak tersedia pada proses server yang menerima request; atur kredensial callback resmi dari BTN di environment server lalu restart backend.</p>
+
+    <label for="api-base">Alamat server Baraja</label>
+    <input id="api-base" type="url" autocomplete="url" value="http://localhost:3000">
+    <p class="hint">Pilih outlet dan menu yang memang disiapkan untuk pengujian. Order ID Baraja dibuat otomatis oleh server.</p>
+
+    <form id="generate-form">
+      <h2>Buat order dan QR pembayaran</h2>
+      <label for="outlet">Outlet uji</label>
+      <select id="outlet" required>
+        <option value="">Memuat outlet...</option>
+      </select>
+
+      <label for="menu-item">Menu uji</label>
+      <select id="menu-item" required disabled>
+        <option value="">Pilih outlet terlebih dahulu</option>
+      </select>
+
+      <label for="quantity">Jumlah</label>
+      <input id="quantity" type="number" min="1" max="10" step="1" value="1" required>
+
+      <label for="customer-name">Nama pelanggan uji</label>
+      <input id="customer-name" required autocomplete="name" value="BTN QRIS Test">
+
+      <label for="customer-phone">Nomor telepon pelanggan uji</label>
+      <input id="customer-phone" type="tel" required autocomplete="tel" placeholder="Contoh: 081234567890">
+
+      <button id="generate-button" type="submit">Buat order dan QR BTN QRIS</button>
+    </form>
+
+    <section aria-live="polite">
+      <label for="created-order">Order ID Baraja (terisi otomatis)</label>
+      <input id="created-order" readonly placeholder="Akan terisi setelah order dibuat">
+      <div id="qr-code"></div>
+      <p id="qr-content" class="hint"></p>
+      <pre id="generate-result">Belum ada request.</pre>
+    </section>
+
+    <form id="query-form">
+      <h2>Cek status pembayaran</h2>
+      <label for="query-order-id">Partner reference BTN</label>
+      <input id="query-order-id" required autocomplete="off" placeholder="Terisi otomatis dari response BTN">
+
+      <label for="reference-no">Reference No BTN (opsional)</label>
+      <input id="reference-no" autocomplete="off" placeholder="Terisi otomatis setelah QR dibuat">
+
+      <button id="query-button" type="submit">Cek status ke BTN</button>
+      <button id="poll-button" type="button">Pantau konfirmasi BTN (maks. 5 menit)</button>
+      <button id="callback-button" type="button">Cek status callback yang tersimpan di Baraja</button>
+    </form>
+    <pre id="query-result" aria-live="polite">Belum ada request.</pre>
+    <pre id="callback-result" aria-live="polite">Status callback belum diperiksa.</pre>
+  </main>
+
+  <script>
+    const apiBaseInput = document.getElementById('api-base');
+
+    function getApiUrl(path) {
+      const base = apiBaseInput.value.trim();
+      if (!base) {
+        throw new Error('Isi alamat server Baraja terlebih dahulu.');
+      }
+
+      const url = new URL(base);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        throw new Error('Alamat server harus menggunakan HTTP atau HTTPS.');
+      }
+      return `${url.origin}${path}`;
+    }
+
+    async function requestJson(path, method = 'GET', payload) {
+      const options = { method, headers: {} };
+      if (payload !== undefined) {
+        options.headers['Content-Type'] = 'application/json';
+        options.body = JSON.stringify(payload);
+      }
+      const response = await fetch(getApiUrl(path), options);
+      const text = await response.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = { response: text };
+      }
+      return { response, data };
+    }
+
+    function showResult(element, response, data) {
+      element.textContent = `HTTP ${response.status} ${response.statusText}\n${JSON.stringify(data, null, 2)}`;
+    }
+
+    function setOptions(select, items, getValue, getLabel, emptyLabel) {
+      select.replaceChildren();
+      if (!items.length) {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = emptyLabel;
+        select.append(option);
+        select.disabled = true;
+        return;
+      }
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Pilih...';
+      select.append(placeholder);
+      for (const item of items) {
+        const option = document.createElement('option');
+        option.value = getValue(item);
+        option.textContent = getLabel(item);
+        select.append(option);
+      }
+      select.disabled = false;
+    }
+
+    const outletSelect = document.getElementById('outlet');
+    const menuSelect = document.getElementById('menu-item');
+    const generateButton = document.getElementById('generate-button');
+    const generateResult = document.getElementById('generate-result');
+    const qrCode = document.getElementById('qr-code');
+    const qrContent = document.getElementById('qr-content');
+    const createdOrder = document.getElementById('created-order');
+    let orderCreationAttempted = false;
+    let createdOrderId = '';
+
+    async function loadOutlets() {
+      try {
+        const { response, data } = await requestJson('/api/outlet?isActive=true');
+        if (!response.ok || !Array.isArray(data?.data)) {
+          throw new Error(data?.message || `Gagal memuat outlet (HTTP ${response.status}).`);
+        }
+        setOptions(outletSelect, data.data, outlet => outlet._id, outlet => outlet.name, 'Tidak ada outlet aktif');
+      } catch (error) {
+        setOptions(outletSelect, [], () => '', () => '', 'Gagal memuat outlet');
+        generateResult.textContent = `Gagal memuat outlet: ${error.message}`;
+      }
+    }
+
+    apiBaseInput.addEventListener('change', loadOutlets);
+
+    outletSelect.addEventListener('change', async () => {
+      menuSelect.disabled = true;
+      setOptions(menuSelect, [], () => '', () => '', 'Memuat menu...');
+      if (!outletSelect.value) return;
+      try {
+        const path = `/api/menu/menu-items/outlet/${encodeURIComponent(outletSelect.value)}`;
+        const { response, data } = await requestJson(path);
+        if (!response.ok || !Array.isArray(data?.data)) {
+          throw new Error(data?.message || `Gagal memuat menu (HTTP ${response.status}).`);
+        }
+        const availableItems = data.data.filter(item =>
+          Number(item.discountedPrice ?? item.originalPrice) > 0
+        );
+        setOptions(menuSelect, availableItems, item => item.id, item =>
+          `${item.name} — Rp ${Number(item.discountedPrice ?? item.originalPrice).toLocaleString('id-ID')}`,
+          'Tidak ada menu dengan harga valid'
+        );
+      } catch (error) {
+        setOptions(menuSelect, [], () => '', () => '', `Gagal memuat menu: ${error.message}`);
+      }
+    });
+
+    document.getElementById('generate-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (orderCreationAttempted) {
+        generateResult.textContent = 'Request pembuatan order sudah dikirim. Jangan kirim ulang; periksa order dan status payment terlebih dahulu.';
+        return;
+      }
+
+      const menuItem = menuSelect.selectedOptions[0];
+      const quantity = Number(document.getElementById('quantity').value);
+      const customerName = document.getElementById('customer-name').value.trim();
+      const customerPhone = document.getElementById('customer-phone').value.trim();
+      const priceText = menuItem?.textContent.match(/Rp ([\d.,]+)/)?.[1] || '';
+      const price = Number(priceText.replace(/\./g, '').replace(',', '.'));
+      if (!outletSelect.value || !menuSelect.value || !Number.isInteger(quantity) || quantity < 1 || !customerName || !customerPhone || !Number.isFinite(price) || price <= 0) {
+        generateResult.textContent = 'Lengkapi outlet, menu, jumlah, nama, dan nomor telepon yang valid.';
+        return;
+      }
+      if (!window.confirm('Ini akan membuat order App baru dan payment BTN QRIS di database. Order dapat memengaruhi proses outlet dan QR mungkin bisa dibayar sungguhan. Pastikan server sandbox, outlet/menu uji, merchant, dan jalur test payer sudah dikonfirmasi. Lanjutkan?')) {
+        return;
+      }
+
+      orderCreationAttempted = true;
+      generateButton.disabled = true;
+      generateButton.textContent = 'Request sudah dikirim — jangan ulangi';
+      generateResult.textContent = 'Membuat order dan meminta QR BTN...';
+      try {
+        const { response, data } = await requestJson('/api/unified-order', 'POST', {
+          source: 'App',
+          orderType: 'Pickup',
+          delivery_option: 'pickup',
+          outletId: outletSelect.value,
+          user: customerName,
+          contact: { phone: customerPhone },
+          items: [{
+            id: menuSelect.value,
+            quantity,
+            dineType: 'Take Away',
+            notes: 'BTN QRIS test'
+          }],
+          paymentDetails: {
+            method: 'QRIS',
+            method_type: 'BTN',
+            amount: price * quantity
+          }
+        });
+        showResult(generateResult, response, data);
+        createdOrderId = data?.orderId || '';
+        if (createdOrderId) {
+          createdOrder.value = createdOrderId;
+        }
+        const btnData = data?.midtrans || {};
+        const qrString = btnData.qr_string;
+        if (response.ok && qrString) {
+          qrCode.replaceChildren();
+          qrContent.textContent = '';
+          const partnerReferenceNo = btnData.partnerReferenceNo || '';
+          document.getElementById('query-order-id').value = partnerReferenceNo;
+          document.getElementById('reference-no').value = btnData.transaction_id || '';
+          if (typeof QRCode === 'function') {
+            new QRCode(qrCode, {
+              text: qrString,
+              width: 260,
+              height: 260,
+              correctLevel: QRCode.CorrectLevel.Q
+            });
+          } else {
+            qrCode.textContent = 'Library QR belum termuat. Isi QR tetap tersedia di bawah.';
+          }
+          qrContent.textContent = `Isi QR: ${qrString}`;
+          if (createdOrderId && partnerReferenceNo) {
+            document.getElementById('query-result').textContent =
+              'QR berhasil dibuat. Status BTN dan status callback Baraja dapat diperiksa di bawah.';
+          } else {
+            generateResult.textContent += '\nRespons belum berisi Order ID atau partner reference lengkap. Jangan buat order ulang sebelum status diperiksa.';
+          }
+        } else {
+          generateResult.textContent += '\nOrder/charge mungkin sudah diproses sebagian. Jangan ulangi request sebelum order dan payment diperiksa.';
+        }
+      } catch (error) {
+        generateResult.textContent = `Request gagal: ${error.message}\nStatus order belum dapat dipastikan. Jangan kirim ulang; periksa order dan payment di server terlebih dahulu.`;
+      }
+    });
+
+    loadOutlets();
+
+    const queryForm = document.getElementById('query-form');
+    const queryButton = document.getElementById('query-button');
+    const pollButton = document.getElementById('poll-button');
+    const callbackButton = document.getElementById('callback-button');
+    const queryResult = document.getElementById('query-result');
+    const callbackResult = document.getElementById('callback-result');
+
+    function getQueryPayload() {
+      const orderId = document.getElementById('query-order-id').value.trim();
+      const referenceNo = document.getElementById('reference-no').value.trim();
+      if (!orderId) {
+        throw new Error('Buat QR terlebih dahulu atau isi partner reference BTN.');
+      }
+      const payload = { orderId };
+      if (referenceNo) {
+        payload.referenceNo = referenceNo;
+      }
+      return payload;
+    }
+
+    function getTransactionStatus(data) {
+      return data?.status || data?.data?.latestTransactionStatus || null;
+    }
+
+    function showBankStatus(response, data) {
+      const status = getTransactionStatus(data);
+      if (response.ok && status === '00') {
+        queryResult.textContent = `BTN mengonfirmasi pembayaran berhasil (status 00).\n${JSON.stringify(data, null, 2)}`;
+        return 'settled';
+      }
+      if (response.ok && ['04', '05', '06'].includes(status)) {
+        queryResult.textContent = `BTN mengembalikan status terminal ${status}; pembayaran tidak berstatus sukses.\n${JSON.stringify(data, null, 2)}`;
+        return 'terminal';
+      }
+      if (!response.ok && data?.data?.responseCode) {
+        const detail = data.data.responseCode === '4045101'
+          ? 'BTN tidak menemukan transaksi untuk referensi ini. Jika aplikasi payer juga menyebut merchant tidak ditemukan, kemungkinan konfigurasi/provisioning merchant atau terminal sandbox belum cocok, atau payer bukan kanal test BTN. Minta BTN memeriksa Merchant ID, Terminal ID, environment, dan status aktivasi. Jangan generate ulang sebelum diperiksa.'
+          : 'Ini bukan konfirmasi pembayaran. Jangan anggap transaksi berhasil atau generate ulang sebelum statusnya jelas.';
+        queryResult.textContent = `BTN gagal memberikan status (${data.data.responseCode}: ${data.data.responseMessage || 'tanpa keterangan'}). ${detail}\n${JSON.stringify(data, null, 2)}`;
+        return 'error';
+      }
+      if (response.ok) {
+        queryResult.textContent = `Status BTN saat ini: ${status || 'belum tersedia'}.\n${JSON.stringify(data, null, 2)}`;
+        return 'pending';
+      }
+      showResult(queryResult, response, data);
+      return 'error';
+    }
+
+    async function checkCallbackStatus() {
+      if (!createdOrderId) {
+        callbackResult.textContent = 'Order ID belum tersedia; buat order terlebih dahulu.';
+        return 'missing';
+      }
+
+      const { response, data } = await requestJson(
+        `/api/getPaymentStatus/${encodeURIComponent(createdOrderId)}`
+      );
+      if (!response.ok || !data?.success || !data?.data) {
+        callbackResult.textContent =
+          `Status payment Baraja tidak dapat dibaca (HTTP ${response.status}). ${data?.message || ''}`;
+        return 'error';
+      }
+
+      const payment = data.data;
+      const webhookReceivedAt = payment.raw_response?.webhook_received_at;
+      callbackResult.textContent = [
+        `Order ID: ${payment.order_id || createdOrderId}`,
+        `Status Payment Baraja: ${payment.status || 'tidak tersedia'}`,
+        `Jumlah: ${payment.amount ?? 'tidak tersedia'}`,
+        webhookReceivedAt ? `Callback diterima: ${webhookReceivedAt}` : 'Callback belum tercatat pada Payment ini.'
+      ].join('\n');
+
+      return payment.status === 'settlement' ? 'settled' : 'pending';
+    }
+
+    callbackButton.addEventListener('click', async () => {
+      callbackButton.disabled = true;
+      callbackResult.textContent = 'Memeriksa status Payment di Baraja...';
+      try {
+        await checkCallbackStatus();
+      } catch (error) {
+        callbackResult.textContent = `Gagal memeriksa status callback: ${error.message}`;
+      } finally {
+        callbackButton.disabled = false;
+      }
+    });
+
+    queryForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      queryButton.disabled = true;
+      queryResult.textContent = 'Mengirim request...';
+      try {
+        const { response, data } = await requestJson('/api/btn-qris/query', 'POST', getQueryPayload());
+        showBankStatus(response, data);
+        await checkCallbackStatus();
+      } catch (error) {
+        queryResult.textContent = `Request gagal: ${error.message}`;
+      } finally {
+        queryButton.disabled = false;
+      }
+    });
+
+    let stopPolling = false;
+    let isPolling = false;
+    pollButton.addEventListener('click', async () => {
+      if (isPolling) {
+        stopPolling = true;
+        pollButton.textContent = 'Menghentikan...';
+        return;
+      }
+
+      let payload;
+      try {
+        payload = getQueryPayload();
+      } catch (error) {
+        queryResult.textContent = error.message;
+        return;
+      }
+
+      stopPolling = false;
+      isPolling = true;
+      pollButton.disabled = false;
+      pollButton.textContent = 'Hentikan pemantauan';
+      queryButton.disabled = true;
+      callbackButton.disabled = true;
+      queryResult.textContent = 'Meminta status langsung ke BTN setiap 5 detik. Menunggu konfirmasi bank...';
+      callbackResult.textContent = 'Memeriksa Payment yang tersimpan di Baraja...';
+      const deadline = Date.now() + 5 * 60 * 1000;
+
+      try {
+        while (!stopPolling && Date.now() < deadline) {
+          const { response, data } = await requestJson('/api/btn-qris/query', 'POST', payload);
+          const bankResult = showBankStatus(response, data);
+          const callbackStatus = await checkCallbackStatus();
+          if (callbackStatus === 'settled' || bankResult === 'terminal' || bankResult === 'error') {
+            return;
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, 5000));
+        }
+
+        if (stopPolling) {
+          queryResult.textContent = 'Pemantauan dihentikan. Belum ada konfirmasi sukses dari BTN.';
+        } else {
+          queryResult.textContent = 'Batas pemantauan 5 menit tercapai. Belum ada konfirmasi sukses dari BTN; ini tidak berarti pembayaran berhasil.';
+        }
+      } catch (error) {
+        queryResult.textContent = `Pemantauan gagal: ${error.message}. Belum ada konfirmasi sukses dari BTN.`;
+      } finally {
+        stopPolling = false;
+        isPolling = false;
+        pollButton.disabled = false;
+        pollButton.textContent = 'Pantau konfirmasi BTN (maks. 5 menit)';
+        queryButton.disabled = false;
+        callbackButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

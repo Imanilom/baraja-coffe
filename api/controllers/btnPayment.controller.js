@@ -37,14 +37,33 @@ export const getBtnCallbackPartnerId = (req, res) => {
 
 export const generateBtnQris = async (req, res) => {
   try {
-    const { orderId, amount, isWebOrder } = req.body;
+    const { orderId, amount, isWebOrder, testMode } = req.body;
 
     if (!orderId || !amount) {
       return res.status(400).json({ success: false, message: 'orderId and amount are required' });
     }
 
-    // Convert orderId to string in case it's ObjectId
-    const partnerReferenceNo = orderId.toString();
+    let partnerReferenceNo;
+    if (testMode === true) {
+      const baseUrl = process.env.BTN_BASE_URL || 'https://devapi.btn.co.id';
+      if (new URL(baseUrl).hostname !== 'devapi.btn.co.id') {
+        return res.status(403).json({
+          success: false,
+          message: 'Test QR generation is only available with the BTN sandbox'
+        });
+      }
+
+      if (typeof orderId !== 'string' || !/^TEST[A-Z0-9]{1,36}$/.test(orderId)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Test orderId must start with TEST and contain only uppercase letters and digits'
+        });
+      }
+      partnerReferenceNo = orderId;
+    } else {
+      // Convert orderId to string in case it's ObjectId
+      partnerReferenceNo = orderId.toString();
+    }
 
     // Call BTN Service to generate QR
     const result = await btnQrisService.generateQR(partnerReferenceNo, amount);
@@ -61,6 +80,19 @@ export const generateBtnQris = async (req, res) => {
     // }
 
     if (result.responseCode && result.responseCode.startsWith('200')) {
+      if (testMode === true) {
+        return res.status(200).json({
+          success: true,
+          testMode: true,
+          data: {
+            qrString: result.qrContent,
+            referenceNo: result.referenceNo,
+            amount,
+            rawResponse: result
+          }
+        });
+      }
+
       // Create Payment record
       const payment = new Payment({
         order_id: partnerReferenceNo,
@@ -105,7 +137,15 @@ export const generateBtnQris = async (req, res) => {
 
   } catch (error) {
     console.error('Error generating BTN QRIS:', error);
-    res.status(500).json({ success: false, message: 'Internal Server Error' });
+    const btnError = error.response?.data;
+    if (btnError) {
+      return res.status(502).json({
+        success: false,
+        message: btnError.responseMessage || 'BTN QR generation failed',
+        data: btnError
+      });
+    }
+    return res.status(500).json({ success: false, message: 'Internal Server Error' });
   }
 };
 
@@ -138,7 +178,15 @@ export const queryBtnPayment = async (req, res) => {
     }
   } catch (error) {
     console.error('Error querying BTN payment:', error);
-    res.status(500).json({ success: false, message: 'Internal Server Error' });
+    const btnError = error.response?.data;
+    if (btnError) {
+      return res.status(502).json({
+        success: false,
+        message: btnError.responseMessage || 'BTN payment status query failed',
+        data: btnError
+      });
+    }
+    return res.status(500).json({ success: false, message: 'Internal Server Error' });
   }
 };
 

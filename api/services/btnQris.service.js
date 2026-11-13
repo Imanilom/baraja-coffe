@@ -97,7 +97,7 @@ class BtnQrisService {
   }
 
   // Generate QR MPM
-  async generateQR(partnerReferenceNo, amount, terminalId = '0000000000000000') {
+  async generateQR(partnerReferenceNo, amount, terminalId = process.env.BTN_TERMINAL_ID || '0000000000000000') {
     const token = await this.getAccessToken();
     const timestamp = this.getTimestamp();
     const endpoint = '/snap/v1/qr/qr-mpm-generate';
