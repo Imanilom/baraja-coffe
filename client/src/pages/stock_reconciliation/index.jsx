@@ -1,423 +1,259 @@
-import React, { useState } from 'react';
-import { Search, AlertCircle, CheckCircle, ArrowUpCircle, ArrowDownCircle, Calendar } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+    AlertCircle,
+    ArrowDownCircle,
+    ArrowUpCircle,
+    Calendar,
+    CheckCircle,
+    RefreshCw,
+    Search
+} from 'lucide-react';
+import { getSalesIngredientReconciliation } from '../../utils/api';
+
+const dateValue = (date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+const quantity = (value) => Number(value || 0).toLocaleString('id-ID', { maximumFractionDigits: 4 });
+const emptyItems = [];
 
 const StockReconciliation = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedTab, setSelectedTab] = useState('all');
-    const [selectedDate, setSelectedDate] = useState('2025-11-06');
-
-    // Data dummy makanan dan minuman dengan tanggal
-    const [stockData] = useState([
-        // Data 2025-11-06
-        {
-            id: 1,
-            sku: 'MKN-001',
-            name: 'Nasi Goreng Special',
-            category: 'Makanan',
-            systemStock: 50,
-            physicalStock: 47,
-            unit: 'Porsi',
-            location: 'Kitchen Station 1',
-            date: '2025-11-06'
-        },
-        {
-            id: 2,
-            sku: 'MNM-001',
-            name: 'Es Teh Manis',
-            category: 'Minuman',
-            systemStock: 100,
-            physicalStock: 105,
-            unit: 'Cup',
-            location: 'Beverage Station',
-            date: '2025-11-06'
-        },
-        {
-            id: 3,
-            sku: 'MKN-002',
-            name: 'Ayam Bakar',
-            category: 'Makanan',
-            systemStock: 35,
-            physicalStock: 35,
-            unit: 'Porsi',
-            location: 'Kitchen Station 2',
-            date: '2025-11-06'
-        },
-        {
-            id: 4,
-            sku: 'MNM-002',
-            name: 'Jus Jeruk Fresh',
-            category: 'Minuman',
-            systemStock: 45,
-            physicalStock: 42,
-            unit: 'Cup',
-            location: 'Beverage Station',
-            date: '2025-11-06'
-        },
-        {
-            id: 5,
-            sku: 'MKN-003',
-            name: 'Mie Goreng Seafood',
-            category: 'Makanan',
-            systemStock: 40,
-            physicalStock: 43,
-            unit: 'Porsi',
-            location: 'Kitchen Station 1',
-            date: '2025-11-06'
-        },
-        {
-            id: 6,
-            sku: 'MNM-003',
-            name: 'Kopi Susu',
-            category: 'Minuman',
-            systemStock: 80,
-            physicalStock: 75,
-            unit: 'Cup',
-            location: 'Beverage Station',
-            date: '2025-11-06'
-        },
-        // Data 2025-11-05
-        {
-            id: 7,
-            sku: 'MKN-001',
-            name: 'Nasi Goreng Special',
-            category: 'Makanan',
-            systemStock: 55,
-            physicalStock: 53,
-            unit: 'Porsi',
-            location: 'Kitchen Station 1',
-            date: '2025-11-05'
-        },
-        {
-            id: 8,
-            sku: 'MNM-001',
-            name: 'Es Teh Manis',
-            category: 'Minuman',
-            systemStock: 110,
-            physicalStock: 110,
-            unit: 'Cup',
-            location: 'Beverage Station',
-            date: '2025-11-05'
-        },
-        {
-            id: 9,
-            sku: 'MKN-002',
-            name: 'Ayam Bakar',
-            category: 'Makanan',
-            systemStock: 40,
-            physicalStock: 38,
-            unit: 'Porsi',
-            location: 'Kitchen Station 2',
-            date: '2025-11-05'
-        },
-        {
-            id: 10,
-            sku: 'MNM-002',
-            name: 'Jus Jeruk Fresh',
-            category: 'Minuman',
-            systemStock: 50,
-            physicalStock: 52,
-            unit: 'Cup',
-            location: 'Beverage Station',
-            date: '2025-11-05'
-        },
-        // Data 2025-11-04
-        {
-            id: 11,
-            sku: 'MKN-001',
-            name: 'Nasi Goreng Special',
-            category: 'Makanan',
-            systemStock: 48,
-            physicalStock: 48,
-            unit: 'Porsi',
-            location: 'Kitchen Station 1',
-            date: '2025-11-04'
-        },
-        {
-            id: 12,
-            sku: 'MNM-001',
-            name: 'Es Teh Manis',
-            category: 'Minuman',
-            systemStock: 95,
-            physicalStock: 90,
-            unit: 'Cup',
-            location: 'Beverage Station',
-            date: '2025-11-04'
-        },
-        {
-            id: 13,
-            sku: 'MKN-004',
-            name: 'Sate Ayam',
-            category: 'Makanan',
-            systemStock: 60,
-            physicalStock: 65,
-            unit: 'Porsi',
-            location: 'Kitchen Station 3',
-            date: '2025-11-04'
-        }
-    ]);
-
-    const calculateVariance = (system, physical) => {
-        return physical - system;
-    };
-
-    const getVarianceStatus = (variance) => {
-        if (variance === 0) return 'match';
-        if (variance > 0) return 'surplus';
-        return 'shortage';
-    };
-
-    // Filter berdasarkan tanggal
-    const dataByDate = stockData.filter(item => item.date === selectedDate);
-
-    const filteredData = dataByDate.filter(item => {
-        const matchesSearch =
-            item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            item.sku.toLowerCase().includes(searchTerm.toLowerCase());
-
-        if (selectedTab === 'all') return matchesSearch;
-
-        const variance = calculateVariance(item.systemStock, item.physicalStock);
-        const status = getVarianceStatus(variance);
-
-        return matchesSearch && status === selectedTab;
+    const [endDate, setEndDate] = useState(() => dateValue(new Date()));
+    const [startDate, setStartDate] = useState(() => {
+        const date = new Date();
+        date.setDate(date.getDate() - 6);
+        return dateValue(date);
     });
+    const [report, setReport] = useState(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
 
-    const stats = {
-        total: dataByDate.length,
-        match: dataByDate.filter(item => calculateVariance(item.systemStock, item.physicalStock) === 0).length,
-        shortage: dataByDate.filter(item => calculateVariance(item.systemStock, item.physicalStock) < 0).length,
-        surplus: dataByDate.filter(item => calculateVariance(item.systemStock, item.physicalStock) > 0).length
+    const loadReport = useCallback(async () => {
+        setLoading(true);
+        setError('');
+        try {
+            setReport(await getSalesIngredientReconciliation({
+                start_date: startDate,
+                end_date: endDate
+            }));
+        } catch (requestError) {
+            setError(requestError.response?.data?.message || requestError.message || 'Gagal memuat rekonsiliasi penjualan.');
+        } finally {
+            setLoading(false);
+        }
+    }, [startDate, endDate]);
+
+    useEffect(() => {
+        loadReport();
+    }, [loadReport]);
+
+    const items = report?.items || emptyItems;
+    const matchingItems = useMemo(() => items.filter((item) => {
+        const matchesSearch = `${item.name} ${item.sku}`.toLowerCase().includes(searchTerm.toLowerCase());
+        return matchesSearch && (selectedTab === 'all' || item.status === selectedTab);
+    }), [items, searchTerm, selectedTab]);
+    const stats = useMemo(() => ({
+        total: items.length,
+        match: items.filter((item) => item.status === 'match').length,
+        shortage: items.filter((item) => item.status === 'shortage').length,
+        surplus: items.filter((item) => item.status === 'surplus').length,
+        unitMismatch: items.filter((item) => item.status === 'unit_mismatch').length,
+        unmapped: items.filter((item) => item.status === 'unmapped').length
+    }), [items]);
+
+    const statusClass = {
+        match: 'bg-green-100 text-green-800',
+        shortage: 'bg-red-100 text-red-800',
+        surplus: 'bg-orange-100 text-orange-800',
+        unit_mismatch: 'bg-amber-100 text-amber-800',
+        unmapped: 'bg-slate-100 text-slate-700'
     };
-
-    // Get unique dates for dropdown
-    const uniqueDates = [...new Set(stockData.map(item => item.date))].sort().reverse();
 
     return (
         <div className="min-h-screen bg-gray-50 p-6">
-            <div className="max-w-7xl mx-auto">
-                {/* Header */}
-                <div className="mb-6">
-                    <h1 className="text-3xl font-bold text-gray-900 mb-2">Rekonsiliasi Stok F&B</h1>
-                    <p className="text-gray-600">Perbandingan stok sistem dengan stok fisik workstation - Makanan & Minuman</p>
+            <div className="mx-auto max-w-7xl space-y-6">
+                <header>
+                    <h1 className="text-3xl font-bold text-gray-900">Rekonsiliasi Penjualan & Stok Bahan</h1>
+                    <p className="mt-2 text-gray-600">
+                        Membandingkan pemakaian bahan dari menu terjual dengan movement stok Baraja Coffee.
+                    </p>
+                </header>
+
+                <section className="flex flex-wrap items-end gap-4 rounded-lg bg-white p-4 shadow">
+                    <Calendar className="mb-2 h-5 w-5 text-gray-600" />
+                    <label className="text-sm font-medium text-gray-700">
+                        Dari tanggal
+                        <input
+                            type="date"
+                            value={startDate}
+                            max={endDate}
+                            onChange={(event) => setStartDate(event.target.value)}
+                            className="mt-1 block rounded-lg border border-gray-300 px-3 py-2"
+                        />
+                    </label>
+                    <label className="text-sm font-medium text-gray-700">
+                        Sampai tanggal
+                        <input
+                            type="date"
+                            value={endDate}
+                            min={startDate}
+                            onChange={(event) => setEndDate(event.target.value)}
+                            className="mt-1 block rounded-lg border border-gray-300 px-3 py-2"
+                        />
+                    </label>
+                    <button
+                        type="button"
+                        onClick={loadReport}
+                        disabled={loading}
+                        className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                        <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+                        Muat ulang
+                    </button>
+                </section>
+
+                {report && (
+                    <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="rounded-lg bg-white p-4 shadow">
+                            <p className="text-sm text-gray-600">Order selesai</p>
+                            <p className="text-2xl font-bold text-gray-900">{report.orders_count}</p>
+                            <p className="text-xs text-gray-500">{report.sales_lines} baris menu terjual</p>
+                        </div>
+                        <div className="rounded-lg bg-white p-4 shadow">
+                            <p className="text-sm text-gray-600">Bahan yang diperiksa</p>
+                            <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+                            <p className="text-xs text-gray-500">Sesuai: {stats.match}</p>
+                        </div>
+                        <div className="rounded-lg bg-white p-4 shadow">
+                            <p className="text-sm text-gray-600">Movement kurang / lebih</p>
+                            <p className="text-2xl font-bold text-red-600">{stats.shortage} / {stats.surplus}</p>
+                            <p className="text-xs text-gray-500">Dibanding pemakaian resep</p>
+                        </div>
+                        <div className="rounded-lg bg-white p-4 shadow">
+                            <p className="text-sm text-gray-600">Penjualan belum terverifikasi</p>
+                            <p className="text-2xl font-bold text-amber-600">
+                                {report.sales_lines_without_recipe + report.unmatched_option_selections + report.unit_mismatch_count + report.unmapped_product_count}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                                {report.sales_lines_without_recipe} tanpa resep · {report.unmatched_option_selections} opsi tak cocok · {report.unit_mismatch_count} beda satuan · {report.unmapped_product_count} bahan hilang
+                            </p>
+                        </div>
+                    </section>
+                )}
+
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    Perhitungan memakai resep yang berlaku saat ini karena riwayat versi resep belum tersedia. Produk dengan satuan resep berbeda dari satuan stok tidak dibandingkan, dan produk yang hilang dari master ditandai terpisah. Movement penjualan dibaca dari catatan stok per order.
                 </div>
 
-                {/* Date Filter */}
-                <div className="bg-white rounded-lg shadow p-4 mb-6">
-                    <div className="flex items-center gap-4">
-                        <Calendar className="w-5 h-5 text-gray-600" />
-                        <label className="text-sm font-medium text-gray-700">Filter Tanggal:</label>
-                        <select
-                            value={selectedDate}
-                            onChange={(e) => setSelectedDate(e.target.value)}
-                            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        >
-                            {uniqueDates.map(date => (
-                                <option key={date} value={date}>
-                                    {new Date(date).toLocaleDateString('id-ID', {
-                                        weekday: 'long',
-                                        year: 'numeric',
-                                        month: 'long',
-                                        day: 'numeric'
-                                    })}
-                                </option>
-                            ))}
-                        </select>
+                {error && (
+                    <div role="alert" className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                        <AlertCircle className="h-5 w-5 shrink-0" />
+                        {error}
                     </div>
-                </div>
+                )}
 
-                {/* Stats Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                    <div className="bg-white rounded-lg shadow p-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm text-gray-600">Total Item</p>
-                                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
-                            </div>
-                            <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
-                                <Search className="w-6 h-6 text-blue-600" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-lg shadow p-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm text-gray-600">Sesuai</p>
-                                <p className="text-2xl font-bold text-green-600">{stats.match}</p>
-                            </div>
-                            <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
-                                <CheckCircle className="w-6 h-6 text-green-600" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-lg shadow p-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm text-gray-600">Kurang</p>
-                                <p className="text-2xl font-bold text-red-600">{stats.shortage}</p>
-                            </div>
-                            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                                <ArrowDownCircle className="w-6 h-6 text-red-600" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-lg shadow p-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm text-gray-600">Lebih</p>
-                                <p className="text-2xl font-bold text-orange-600">{stats.surplus}</p>
-                            </div>
-                            <div className="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center">
-                                <ArrowUpCircle className="w-6 h-6 text-orange-600" />
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Search and Filter */}
-                <div className="bg-white rounded-lg shadow mb-6">
-                    <div className="p-4">
+                <section className="overflow-hidden rounded-lg bg-white shadow">
+                    <div className="border-b p-4">
                         <div className="relative mb-4">
-                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                            <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
                             <input
-                                type="text"
-                                placeholder="Cari berdasarkan nama atau SKU..."
-                                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                type="search"
+                                placeholder="Cari nama bahan atau SKU..."
                                 value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
+                                onChange={(event) => setSearchTerm(event.target.value)}
+                                className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-4"
                             />
                         </div>
-
-                        <div className="flex gap-2 flex-wrap">
-                            <button
-                                onClick={() => setSelectedTab('all')}
-                                className={`px-4 py-2 rounded-lg font-medium transition-colors ${selectedTab === 'all'
-                                        ? 'bg-blue-600 text-white'
-                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        <div className="flex flex-wrap gap-2">
+                            {[
+                                ['all', `Semua (${stats.total})`],
+                                ['match', `Sesuai (${stats.match})`],
+                                ['shortage', `Movement kurang (${stats.shortage})`],
+                                ['surplus', `Movement lebih (${stats.surplus})`]
+                            ].map(([tab, label]) => (
+                                <button
+                                    key={tab}
+                                    onClick={() => setSelectedTab(tab)}
+                                    className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                                        selectedTab === tab ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                                     }`}
-                            >
-                                Semua ({stats.total})
-                            </button>
-                            <button
-                                onClick={() => setSelectedTab('match')}
-                                className={`px-4 py-2 rounded-lg font-medium transition-colors ${selectedTab === 'match'
-                                        ? 'bg-green-600 text-white'
-                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                                    }`}
-                            >
-                                Sesuai ({stats.match})
-                            </button>
-                            <button
-                                onClick={() => setSelectedTab('shortage')}
-                                className={`px-4 py-2 rounded-lg font-medium transition-colors ${selectedTab === 'shortage'
-                                        ? 'bg-red-600 text-white'
-                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                                    }`}
-                            >
-                                Kurang ({stats.shortage})
-                            </button>
-                            <button
-                                onClick={() => setSelectedTab('surplus')}
-                                className={`px-4 py-2 rounded-lg font-medium transition-colors ${selectedTab === 'surplus'
-                                        ? 'bg-orange-600 text-white'
-                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                                    }`}
-                            >
-                                Lebih ({stats.surplus})
-                            </button>
+                                >
+                                    {label}
+                                </button>
+                            ))}
                         </div>
                     </div>
-                </div>
 
-                {/* Table */}
-                <div className="bg-white rounded-lg shadow overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full">
-                            <thead className="bg-gray-50 border-b border-gray-200">
+                            <thead className="border-b bg-gray-50">
                                 <tr>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SKU</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama Item</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kategori</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Workstation</th>
-                                    <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Stok Sistem</th>
-                                    <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Stok Fisik</th>
-                                    <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Selisih</th>
-                                    <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                    <th className="px-5 py-3 text-left text-xs font-semibold uppercase text-gray-500">SKU / Bahan</th>
+                                    <th className="px-5 py-3 text-right text-xs font-semibold uppercase text-gray-500">Pakai resep</th>
+                                    <th className="px-5 py-3 text-right text-xs font-semibold uppercase text-gray-500">Movement tercatat</th>
+                                    <th className="px-5 py-3 text-right text-xs font-semibold uppercase text-gray-500">Selisih</th>
+                                    <th className="px-5 py-3 text-right text-xs font-semibold uppercase text-gray-500">Stok sekarang</th>
+                                    <th className="px-5 py-3 text-center text-xs font-semibold uppercase text-gray-500">Status</th>
                                 </tr>
                             </thead>
-                            <tbody className="bg-white divide-y divide-gray-200">
-                                {filteredData.map((item) => {
-                                    const variance = calculateVariance(item.systemStock, item.physicalStock);
-                                    const status = getVarianceStatus(variance);
-
-                                    return (
-                                        <tr key={item.id} className="hover:bg-gray-50 transition-colors">
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                                                {item.sku}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                                {item.name}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm">
-                                                <span className={`px-2 py-1 rounded-full text-xs font-medium ${item.category === 'Makanan'
-                                                        ? 'bg-purple-100 text-purple-800'
-                                                        : 'bg-blue-100 text-blue-800'
-                                                    }`}>
-                                                    {item.category}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                                                {item.location}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-center text-gray-900 font-medium">
-                                                {item.systemStock} {item.unit}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-center text-gray-900 font-medium">
-                                                {item.physicalStock} {item.unit}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
-                                                <span className={`font-bold ${variance === 0 ? 'text-gray-600' :
-                                                        variance > 0 ? 'text-orange-600' : 'text-red-600'
-                                                    }`}>
-                                                    {variance > 0 ? '+' : ''}{variance} {item.unit}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-center">
-                                                {status === 'match' && (
-                                                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                                        <CheckCircle className="w-4 h-4 mr-1" />
-                                                        Sesuai
-                                                    </span>
-                                                )}
-                                                {status === 'shortage' && (
-                                                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                                        <ArrowDownCircle className="w-4 h-4 mr-1" />
-                                                        Kurang
-                                                    </span>
-                                                )}
-                                                {status === 'surplus' && (
-                                                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                                                        <ArrowUpCircle className="w-4 h-4 mr-1" />
-                                                        Lebih
-                                                    </span>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
+                            <tbody className="divide-y divide-gray-100">
+                                {loading && (
+                                    <tr><td colSpan="6" className="p-8 text-center text-sm text-gray-500">Memuat rekonsiliasi...</td></tr>
+                                )}
+                                {!loading && matchingItems.map((item) => (
+                                    <tr key={item.product_id} className="hover:bg-gray-50">
+                                        <td className="px-5 py-4">
+                                            <div className="font-semibold text-gray-900">{item.name}</div>
+                                            <div className="text-xs text-gray-500">{item.sku || 'Tanpa SKU'}</div>
+                                        </td>
+                                        <td className="px-5 py-4 text-right text-sm text-gray-700">
+                                            {quantity(item.expected_consumption)} {item.unit}
+                                        </td>
+                                        <td className="px-5 py-4 text-right text-sm text-gray-700">
+                                            {quantity(item.recorded_consumption)} {item.unit}
+                                            <div className="text-xs text-gray-400">{item.movement_count} movement</div>
+                                        </td>
+                                        <td className={`px-5 py-4 text-right text-sm font-bold ${
+                                            item.variance === null || item.variance === 0 ? 'text-gray-600' : item.variance < 0 ? 'text-red-600' : 'text-orange-600'
+                                        }`}>
+                                            {item.variance === null ? `Tidak dibandingkan (${item.unit} / ${item.stock_unit || '—'})` : `${item.variance > 0 ? '+' : ''}${quantity(item.variance)} ${item.unit}`}
+                                        </td>
+                                        <td className="px-5 py-4 text-right text-sm text-gray-700">
+                                            {item.current_stock === null ? '—' : `${quantity(item.current_stock)} ${item.unit}`}
+                                        </td>
+                                        <td className="px-5 py-4 text-center">
+                                            <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${statusClass[item.status]}`}>
+                                                {item.status === 'match' && <CheckCircle className="h-4 w-4" />}
+                                                {item.status === 'shortage' && <ArrowDownCircle className="h-4 w-4" />}
+                                                {item.status === 'surplus' && <ArrowUpCircle className="h-4 w-4" />}
+                                                {item.status === 'match'
+                                                    ? 'Sesuai'
+                                                    : item.status === 'shortage'
+                                                        ? 'Kurang'
+                                                        : item.status === 'surplus'
+                                                            ? 'Lebih'
+                                                            : item.status === 'unit_mismatch'
+                                                                ? 'Satuan berbeda'
+                                                                : 'Produk tidak ditemukan'}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {!loading && matchingItems.length === 0 && (
+                                    <tr>
+                                        <td colSpan="6" className="p-8 text-center text-sm text-gray-500">
+                                            {error ? 'Data tidak dapat dimuat.' : 'Tidak ada bahan untuk filter ini.'}
+                                        </td>
+                                    </tr>
+                                )}
                             </tbody>
                         </table>
                     </div>
-                </div>
-
-                {filteredData.length === 0 && (
-                    <div className="bg-white rounded-lg shadow p-8 text-center mt-6">
-                        <AlertCircle className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                        <p className="text-gray-600">Tidak ada data yang ditemukan untuk tanggal ini</p>
-                    </div>
-                )}
+                </section>
             </div>
         </div>
     );

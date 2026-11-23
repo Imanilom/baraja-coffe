@@ -70,11 +70,13 @@ import chatbotRoutes from './routes/chatbot.routes.js';
 import customerProfileRoutes from './routes/customerProfile.routes.js';
 import customerDisplayRoutes from './routes/customerDisplay.routes.js';
 import barajaStoreRoutes from './routes/barajaStore.routes.js';
-
-dotenv.config();
+import receivingIntegrationRoutes from './routes/receivingIntegration.routes.js';
+import { startReceivingIntegrationWorker } from './services/receivingIntegration.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+dotenv.config({ path: path.resolve(__dirname, '../.env.local') });
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const app = express();
 initializeFirebase();
@@ -117,6 +119,7 @@ app.use("/images", express.static("api/public/images")); // supaya bisa diakses 
 
 // 🔹 Routes
 app.use('/api', orderRoutes);
+app.use('/api/integration', receivingIntegrationRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/vouchers', voucherRoutes);
 app.use('/api/favorites', favoriteRoutes);
@@ -228,6 +231,7 @@ const startServer = async () => {
     });
     console.log(`✅ Connected to MongoDB database: ${mongoose.connection.name}`);
 
+    startReceivingIntegrationWorker();
 
     setupStockCalibrationCron();
     // startAutoCancelScheduler();

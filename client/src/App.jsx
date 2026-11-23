@@ -38,6 +38,7 @@ const CreateStock = lazy(() => import("./pages/inventory/in_stock/create"));
 const OutStockManagement = lazy(() => import("./pages/inventory/out_stock"));
 const CreateOutStock = lazy(() => import("./pages/inventory/out_stock/create"));
 const StockCardManagement = lazy(() => import("./pages/inventory/stockcard"));
+const ReceivingIntegration = lazy(() => import("./pages/inventory/receivingIntegration"));
 const ProductionStockManagement = lazy(() => import("./pages/inventory/production_stock"));
 const StockOpnameManagement = lazy(() => import("./pages/inventory/stock_opname"));
 const CreateStokOpname = lazy(() => import("./pages/inventory/stock_opname/create"));
@@ -198,7 +199,7 @@ export default function App() {
               <Route path="/settings" element={<Navigate to="/admin/settings" replace />} />
 
               {/* Halaman Admin dengan Sidebar */}
-              <Route element={<PrivateRoute allowedRoles={["admin", "superadmin", "qc", "inventory", "hrd", "operational", "marketing", "akuntan", "cashier senior", "super kasir"]} />}>
+              <Route element={<PrivateRoute allowedRoles={["admin", "superadmin", "qc", "inventory", "hrd", "operational", "marketing", "akuntan", "cashier senior", "super kasir", "leader", "supervisor"]} />}>
                 <Route path="/admin" element={<AdminLayout />}>
                   {/* <Route index element={<AdminDashboard />} /> */}
                   <Route path="dashboard" element={<Dashboard />} />
@@ -286,6 +287,7 @@ export default function App() {
                   <Route path="assets" element={<AssetManagement />} />
 
                   {/* Inventory */}
+                  <Route path="inventory/receiving" element={<ReceivingIntegration />} />
                   <Route path="inventory/stockcard" element={<StockCardManagement />} />
                   <Route path="inventory/in" element={<CurrentStockManagement />} />
                   <Route path="inventory/cardoutlet" element={<OutletCardManagement />} />

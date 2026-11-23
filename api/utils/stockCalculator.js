@@ -70,8 +70,11 @@ export async function calculateMenuItemStockForWarehouse(menuItemId, warehouseId
 
     let maxPossiblePortions = Infinity;
 
-    // Calculate based on base ingredients in specific warehouse
-    for (const ingredient of recipe.baseIngredients) {
+    // Only main ingredients determine whether the menu can be prepared.
+    const mainIngredients = recipe.baseIngredients.filter(
+      (ingredient) => ingredient.isDefault
+    );
+    for (const ingredient of mainIngredients) {
       // Get product stock from specific warehouse
       const productStock = await ProductStock.findOne({
         productId: ingredient.productId,
@@ -250,6 +253,7 @@ export async function getDetailedMenuItemStockPerWarehouse(menuItemId) {
       const warehouse = await Warehouse.findById(warehouseId);
       
       const ingredientDetails = [];
+      const mainIngredientPortions = [];
 
       // Calculate stock for each ingredient in this warehouse
       for (const ingredient of recipe.baseIngredients) {
@@ -264,14 +268,19 @@ export async function getDetailedMenuItemStockPerWarehouse(menuItemId) {
         ingredientDetails.push({
           productId: ingredient.productId,
           productName: ingredient.productName,
+          isDefault: Boolean(ingredient.isDefault),
           requiredQuantity: requiredQty,
           available: stockQty,
           maxPortions: Math.floor(stockQty / requiredQty)
         });
+        if (ingredient.isDefault) {
+          mainIngredientPortions.push(Math.floor(stockQty / requiredQty));
+        }
       }
 
-      // Calculate total portions possible in this warehouse
-      const maxPortions = Math.min(...ingredientDetails.map(ing => ing.maxPortions));
+      const maxPortions = mainIngredientPortions.length
+        ? Math.min(...mainIngredientPortions)
+        : 0;
       const availableStock = Math.max(0, maxPortions);
 
       warehouseDetails.push({

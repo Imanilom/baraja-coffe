@@ -7,12 +7,14 @@ import {
     getRecipesByProductWithStock, recordWasteStock
 } from '../controllers/Recipe.controller.js';
 import { verifyToken } from '../utils/verifyUser.js';
+import { getSalesIngredientReconciliation } from '../controllers/salesStockReconciliation.controller.js';
 const router = express.Router();
 const inventoryAccess = verifyToken(['superadmin', 'admin', 'inventory', 'accounting']);
 
 router.post('/stocks/initial-batch', insertInitialStocks);
 
 router.get('/stock', getProductStock);
+router.get('/stock/reconciliation/sales', inventoryAccess, getSalesIngredientReconciliation);
 router.post('/stock/movement', inventoryAccess, addStockMovement);
 router.get('/stock/:productId/movements', getStockMovements);
 router.put('/stock/:productId/min-stock', inventoryAccess, updateMinStock);

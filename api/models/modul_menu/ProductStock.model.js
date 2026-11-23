@@ -19,7 +19,8 @@ const productStockSchema = new mongoose.Schema({
   sourceWarehouse: { type: mongoose.Schema.Types.ObjectId, ref: 'Warehouse' },     // untuk out/transfer
   destinationWarehouse: { type: mongoose.Schema.Types.ObjectId, ref: 'Warehouse' },// untuk in/transfer
   handledBy: String,
-  date: { type: Date, default: Date.now }
+  date: { type: Date, default: Date.now },
+  status: { type: String, enum: ['complete', 'partial', 'skipped_no_stock'] }
   }]
 
 }, {

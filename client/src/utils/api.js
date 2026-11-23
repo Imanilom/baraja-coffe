@@ -75,6 +75,11 @@ export const getAllOrders = async () => {
   return response.data.data;
 }
 
+export const getSalesIngredientReconciliation = async (params) => {
+  const response = await api.get('/api/product/stock/reconciliation/sales', { params });
+  return response.data.data;
+};
+
 // Voucher Services
 export const getVouchers = async () => {
   const response = await api.get(`/voucher/admin`);

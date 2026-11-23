@@ -6,6 +6,7 @@ import MenuStock from '../../models/modul_menu/MenuStock.model.js';
 import { MenuItem } from '../../models/MenuItem.model.js';
 import Product from '../../models/modul_market/Product.model.js';
 import { LockUtil } from '../../utils/lock.util.js';
+import { calibrateSingleMenuStockForAllWarehouses } from '../../jobs/stockCalibration.job.js';
 
 /**
  * UPDATE INVENTORY HANDLER - ENHANCED VERSION WITH ATOMIC LOCK
@@ -147,6 +148,7 @@ export async function updateInventoryHandler({ orderId, items, handledBy }) {
 
         const bulkProductOps = [];
         const bulkMenuStockOps = [];
+        const reservedIngredientStock = new Map();
 
         // 🔄 ENHANCED PROCESSING FUNCTION - NEVER THROW ERROR
         const processIngredientStockReduction = async (ingredient, requiredQty, orderId, noteSuffix, menuItemId, menuItemName) => {
@@ -198,37 +200,47 @@ export async function updateInventoryHandler({ orderId, items, handledBy }) {
               console.warn(`⚠️ [SAFE MODE] Error fetching stock for ${productName}:`, error.message);
             }
 
-            if (productStocks.length === 0) {
+            const availableProductStock = productStocks.reduce((total, stock) => {
+              const stockId = stock._id.toString();
+              const alreadyReserved = reservedIngredientStock.get(stockId) || 0;
+              return total + Math.max(0, (Number(stock.currentStock) || 0) - alreadyReserved);
+            }, 0);
+
+            if (availableProductStock <= 0) {
               console.log(`⚠️ [SAFE MODE] Stok ${productName} tidak tersedia - LANJUTKAN TANPA PENGURANGAN`);
+              const stockRecord = productStocks.find((stock) => stock?._id);
+              const movementWarehouse = stockRecord?.warehouse?._id ||
+                stockRecord?.warehouse ||
+                centralWarehouseId;
+              const movement = {
+                quantity: 0,
+                category: ingredient.category || 'general',
+                type: 'out',
+                referenceId: orderId,
+                notes: `${noteSuffix} | STOK TIDAK TERSEDIA - DIPROSES TANPA PENGURANGAN`,
+                handledBy: handledBy || 'system',
+                date: new Date(),
+                sourceWarehouse: movementWarehouse,
+                menuItemId: menuItemId,
+                status: 'skipped_no_stock'
+              };
 
-              // ✅ TETAP BUAT MOVEMENT UNTUK TRACKING MESKIPUN STOK 0
-              bulkProductOps.push({
-                updateOne: {
-                  filter: {
-                    productId: productId,
-                    warehouse: centralWarehouseId || new mongoose.Types.ObjectId()
-                  },
-                  update: {
-                    $inc: { currentStock: 0 }, // No reduction
-                    $push: {
-                      movements: {
-                        quantity: 0,
-                        category: ingredient.category || 'general',
-                        type: 'out',
-                        referenceId: orderId,
-                        notes: `${noteSuffix} | STOK TIDAK TERSEDIA - DIPROSES TANPA PENGURANGAN`,
-                        handledBy: handledBy || 'system',
-                        date: new Date(),
-                        sourceWarehouse: centralWarehouseId,
-                        menuItemId: menuItemId,
-                        status: 'skipped_no_stock'
-                      }
-                    }
-                  },
-                  upsert: true // Create record if doesn't exist
-                }
-              });
-
+              if (stockRecord || movementWarehouse) {
+                bulkProductOps.push({
+                  updateOne: {
+                    filter: stockRecord
+                      ? { _id: stockRecord._id }
+                      : { productId, warehouse: movementWarehouse },
+                    update: {
+                      $inc: { currentStock: 0 },
+                      $push: { movements: movement }
+                    },
+                    upsert: !stockRecord
+                  }
+                });
+              } else {
+                console.error(`❌ Tidak ada gudang untuk mencatat shortage bahan ${productName}`);
+              }
               return {
                 success: true,
                 allocated: 0,
@@ -244,10 +256,16 @@ export async function updateInventoryHandler({ orderId, items, handledBy }) {
             for (const stock of productStocks) {
               if (remainingRequired <= 0) break;
 
-              const availableStock = Number(stock.currentStock) || 0;
+              const stockId = stock._id.toString();
+              const alreadyReserved = reservedIngredientStock.get(stockId) || 0;
+              const availableStock = Math.max(
+                0,
+                (Number(stock.currentStock) || 0) - alreadyReserved
+              );
               const allocatedQty = Math.min(availableStock, remainingRequired);
 
               if (allocatedQty > 0) {
+                reservedIngredientStock.set(stockId, alreadyReserved + allocatedQty);
                 warehouseAllocations.push({
                   warehouseId: stock.warehouse,
                   warehouseName: stock.warehouse?.name || 'Unknown Warehouse',
@@ -520,24 +538,33 @@ export async function updateInventoryHandler({ orderId, items, handledBy }) {
               console.log(`   🥗 Processing ${item.addons.length} addon`);
               for (const addon of item.addons) {
                 try {
-                  const addonRecipe = (recipe.addonOptions || []).find(a =>
-                    a && a.addonName === addon.name && a.optionLabel === addon.option
-                  );
-
-                  if (!addonRecipe) {
-                    console.warn(`   ⚠️ [SAFE MODE] Resep addon tidak ditemukan: ${addon.name} - ${addon.option} - SKIP ADDON`);
+                  const selectedOptions = (addon.options || [])
+                    .map(option => option?.label)
+                    .filter(Boolean);
+                  if (addon.option) selectedOptions.push(addon.option);
+                  if (!selectedOptions.length) {
+                    console.warn(`   ⚠️ [SAFE MODE] Opsi addon tidak ditemukan: ${addon.name} - SKIP ADDON`);
                     continue;
                   }
 
-                  for (const ing of addonRecipe.ingredients || []) {
-                    await processIngredientStockReduction(
-                      ing,
-                      item.quantity,
-                      orderId,
-                      `Order ${orderId} - addon ${addon.name}:${addon.option} untuk ${menuItemName}`,
-                      menuItemObjectId,
-                      menuItemName
+                  for (const optionLabel of selectedOptions) {
+                    const addonRecipe = (recipe.addonOptions || []).find(a =>
+                      a && a.addonName === addon.name && a.optionLabel === optionLabel
                     );
+                    if (!addonRecipe) {
+                      console.warn(`   ⚠️ [SAFE MODE] Resep addon tidak ditemukan: ${addon.name} - ${optionLabel} - SKIP OPTION`);
+                      continue;
+                    }
+                    for (const ing of addonRecipe.ingredients || []) {
+                      await processIngredientStockReduction(
+                        ing,
+                        item.quantity,
+                        orderId,
+                        `Order ${orderId} - addon ${addon.name}:${optionLabel} untuk ${menuItemName}`,
+                        menuItemObjectId,
+                        menuItemName
+                      );
+                    }
                   }
                 } catch (addonError) {
                   console.warn(`   ⚠️ [SAFE MODE] Error processing addon ${addon.name}:`, addonError.message);
@@ -625,6 +652,26 @@ export async function updateInventoryHandler({ orderId, items, handledBy }) {
 
         await session.commitTransaction();
         console.log('✅ Transaction committed successfully dengan LOCK');
+        for (const menuItemId of new Set(menuItemIds.map((id) => id.toString()))) {
+          try {
+            const calibration = await calibrateSingleMenuStockForAllWarehouses(menuItemId);
+            const failedWarehouses = calibration.warehouses?.filter(
+              (warehouse) => warehouse.success === false
+            ) || [];
+            if (!calibration.success || failedWarehouses.length > 0) {
+              throw new Error('Kalkulasi ulang stok menu gagal di satu atau beberapa gudang.');
+            }
+          } catch (error) {
+            const menuItemName = menuItemMap.get(menuItemId)?.name || menuItemId;
+            console.error(`❌ Gagal memperbarui stok menu ${menuItemName} setelah penjualan:`, error.message);
+            problematicItems.push({
+              menuItem: menuItemName,
+              menuItemId,
+              issues: ['MENU_STOCK_RECALCULATION_FAILED'],
+              note: error.message
+            });
+          }
+        }
         break; // Exit retry loop on success
 
       } catch (error) {

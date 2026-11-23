@@ -1,0 +1,61 @@
+import {
+  getStoreInventory,
+  getStoreRecipes,
+  saveStoreRecipe
+} from '../services/storeInventoryIntegration.service.js';
+
+const respondError = (res, error) => {
+  const statusCode = error.statusCode || (
+    error.code === 11000 ? 409 :
+      ['ValidationError', 'CastError'].includes(error.name) ? 400 : 500
+  );
+  return res.status(statusCode).json({
+    success: false,
+    message: error.message || 'Store inventory integration request failed'
+  });
+};
+
+export async function listStoreInventory(req, res) {
+  try {
+    return res.json({ success: true, data: await getStoreInventory() });
+  } catch (error) {
+    return respondError(res, error);
+  }
+}
+
+export async function listStoreRecipes(req, res) {
+  try {
+    return res.json({ success: true, data: await getStoreRecipes() });
+  } catch (error) {
+    return respondError(res, error);
+  }
+}
+
+export async function createStoreRecipe(req, res) {
+  try {
+    const data = await saveStoreRecipe(req.body || {});
+    return res.status(201).json({
+      success: true,
+      message: 'Resep berhasil dibuat dan stok menu dihitung ulang.',
+      data
+    });
+  } catch (error) {
+    return respondError(res, error);
+  }
+}
+
+export async function updateStoreRecipe(req, res) {
+  try {
+    const data = await saveStoreRecipe({
+      ...req.body,
+      recipeId: req.params.recipeId
+    });
+    return res.json({
+      success: true,
+      message: 'Resep berhasil diperbarui dan stok menu dihitung ulang.',
+      data
+    });
+  } catch (error) {
+    return respondError(res, error);
+  }
+}

@@ -102,6 +102,15 @@ const Sidebar = ({ isSidebarOpen }) => {
       sections[section].push(menuItem);
     });
 
+    if (!Object.values(sections).flat().some(menu => menu.path === '/admin/inventory/receiving')) {
+      if (!sections.Inventory) sections.Inventory = [];
+      sections.Inventory.push({
+        name: 'Goods Receiving & Approval',
+        path: '/admin/inventory/receiving',
+        icon: 'PackageCheck'
+      });
+    }
+
     // Ensure 'Sistem & Promo' has 'Pengaturan Integration & Keys' and 'Metode Pembayaran'
     if (!sections['Sistem & Promo']) {
       sections['Sistem & Promo'] = [];
