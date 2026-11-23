@@ -1,5 +1,5 @@
 import express from 'express';
-import { insertInitialStocks, getProductStock, addStockMovement, getAllStock, getStockMovements, updateMinStock } from '../controllers/ProductStock.controller.js';
+import { insertInitialStocks, getProductStock, addStockMovement, getAllStock, getStockMovements, updateMinStock, adjustProductStock } from '../controllers/ProductStock.controller.js';
 import {
     getMenuStockDetails, updateMenuAvailableStock, updateSingleMenuStock,
     adjustMenuStock, createRecipe, deleteRecipe, getAllRecipes, getRecipeById,
@@ -17,6 +17,7 @@ router.get('/stock', getProductStock);
 router.get('/stock/reconciliation/sales', inventoryAccess, getSalesIngredientReconciliation);
 router.post('/stock/movement', inventoryAccess, addStockMovement);
 router.get('/stock/:productId/movements', getStockMovements);
+router.put('/stock/:productId/adjust-stock', inventoryAccess, adjustProductStock);
 router.put('/stock/:productId/min-stock', inventoryAccess, updateMinStock);
 router.get('/stock/all', getAllStock);
 

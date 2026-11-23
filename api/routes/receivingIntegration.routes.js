@@ -21,6 +21,7 @@ import {
 } from '../controllers/storeInventoryIntegration.controller.js';
 import storeIntegrationAuth from '../middleware/storeIntegrationAuth.js';
 import { verifyToken } from '../utils/verifyUser.js';
+import { adjustProductStock } from '../controllers/ProductStock.controller.js';
 
 const router = express.Router();
 const receivingAccess = verifyToken(['inventory', 'operational', 'admin', 'superadmin']);
@@ -34,6 +35,7 @@ router.get('/store/inventory', storeIntegrationAuth, listStoreInventory);
 router.get('/store/recipes', storeIntegrationAuth, listStoreRecipes);
 router.post('/store/recipes', storeIntegrationAuth, createStoreRecipe);
 router.put('/store/recipes/:recipeId', storeIntegrationAuth, updateStoreRecipe);
+router.put('/store/ingredients/:productId/stock', storeIntegrationAuth, adjustProductStock);
 router.get('/receivings', viewAccess, getReceipts);
 router.get('/receivings/:id', viewAccess, getReceipt);
 router.post('/receivings/:id/verify', receivingAccess, verifyReceipt);

@@ -1,6 +1,6 @@
 
-import React, { useEffect, useState } from "react";
-import { FaChevronRight } from 'react-icons/fa';
+import React, { useEffect, useMemo, useState } from "react";
+import { FaChevronRight, FaSearch } from 'react-icons/fa';
 import axios from '@/lib/axios';
 import Select from 'react-select';
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -46,6 +46,8 @@ const ReceiptMenu = () => {
     // States
     const [menuName, setMenuName] = useState("");
     const [productList, setProductList] = useState([]);
+    const [ingredientSearch, setIngredientSearch] = useState("");
+    const [ingredientCategory, setIngredientCategory] = useState("");
     const [loading, setLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState(null);
@@ -161,13 +163,43 @@ const ReceiptMenu = () => {
         }
     };
 
-    const productOptions = productList.map(product => ({
-        value: product.name,
-        label: `${product.name} (${product.sku})`,
-        _id: product._id,
-        sku: product.sku,
-        unit: product.unit
-    }));
+    const getProductCategory = (product) => {
+        if (typeof product.category === "string") return product.category;
+        if (Array.isArray(product.category)) {
+            return product.category.map((category) => category?.name || category).filter(Boolean).join(", ");
+        }
+        return product.category?.name || "";
+    };
+
+    const ingredientCategoryOptions = useMemo(() => {
+        const categories = new Set();
+        productList.forEach((product) => {
+            const category = getProductCategory(product);
+            category.split(",").map((value) => value.trim()).filter(Boolean).forEach((value) => categories.add(value));
+        });
+        return ["", ...Array.from(categories).sort((a, b) => a.localeCompare(b, "id"))];
+    }, [productList]);
+
+    const productOptions = useMemo(() => {
+        const search = ingredientSearch.trim().toLowerCase();
+        return productList
+            .filter((product) => {
+                const category = getProductCategory(product).toLowerCase();
+                const matchCategory = !ingredientCategory ||
+                    category.split(",").map((value) => value.trim()).includes(ingredientCategory.toLowerCase());
+                const matchSearch = !search ||
+                    product.name?.toLowerCase().includes(search) ||
+                    product.sku?.toLowerCase().includes(search);
+                return matchCategory && matchSearch;
+            })
+            .map((product) => ({
+                value: product.name,
+                label: `${product.name}${product.sku ? ` (${product.sku})` : ""}`,
+                _id: product._id,
+                sku: product.sku,
+                unit: product.unit
+            }));
+    }, [productList, ingredientSearch, ingredientCategory]);
 
     const handleChange = (setter, data, index, field, value) => {
         const updated = [...data];
@@ -382,6 +414,52 @@ const ReceiptMenu = () => {
                 )}
 
                 <form onSubmit={handleSubmit} className="my-[13px] shadow-lg space-y-10 p-6 bg-gray-50 rounded">
+                    <div className="rounded-lg border border-gray-200 bg-white p-4">
+                        <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                            <div>
+                                <h2 className="text-sm font-semibold text-gray-800">Cari Bahan Baku Resep</h2>
+                                <p className="text-xs text-gray-500">Filter kategori dan pencarian diterapkan untuk semua pemilih bahan wajib, tambahan, topping, dan addon.</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIngredientSearch("");
+                                    setIngredientCategory("");
+                                }}
+                                className="text-xs font-medium text-green-800 hover:underline"
+                                disabled={!ingredientSearch && !ingredientCategory}
+                            >
+                                Reset filter
+                            </button>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="relative">
+                                <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400" />
+                                <input
+                                    type="search"
+                                    value={ingredientSearch}
+                                    onChange={(event) => setIngredientSearch(event.target.value)}
+                                    placeholder="Cari nama atau SKU bahan baku..."
+                                    className="w-full rounded border border-gray-300 py-2 pl-9 pr-3 text-sm focus:border-green-800 focus:outline-none"
+                                />
+                            </div>
+                            <select
+                                value={ingredientCategory}
+                                onChange={(event) => setIngredientCategory(event.target.value)}
+                                className="w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-green-800 focus:outline-none"
+                            >
+                                {ingredientCategoryOptions.map((category) => (
+                                    <option key={category || "all"} value={category}>
+                                        {category || "Semua Kategori"}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <p className="mt-2 text-xs text-gray-500">
+                            {productOptions.length} dari {productList.length} bahan baku cocok dengan filter.
+                        </p>
+                    </div>
+
                     {/* Bahan Wajib */}
                     <div className="mb-6">
                         <h2 className="text-lg font-semibold mb-4">Bahan Wajib</h2>

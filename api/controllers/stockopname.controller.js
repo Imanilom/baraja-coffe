@@ -3,6 +3,8 @@ import Product from '../models/modul_market/Product.model.js';
 import Warehouse from '../models/modul_market/Warehouse.model.js';
 import Assets from '../models/Asset.model.js';
 import mongoose from 'mongoose';
+import Recipe from '../models/modul_menu/Recipe.model.js';
+import { calibrateSingleMenuStockForAllWarehouses } from '../jobs/stockCalibration.job.js';
 
 class StockOpnameController {
   
@@ -1101,10 +1103,11 @@ async performStockOpname(req, res) {
     for (const item of items) {
       const { productId, actualStock } = item;
 
-      if (actualStock < 0) {
+      if (!Number.isFinite(Number(actualStock)) || Number(actualStock) < 0) {
         errors.push({ productId, error: 'Stok aktual tidak boleh negatif' });
         continue;
       }
+      item.actualStock = Number(actualStock);
 
       try {
         // Cari atau buat record ProductStock
@@ -1153,6 +1156,23 @@ async performStockOpname(req, res) {
 
       } catch (err) {
         errors.push({ productId, error: err.message });
+      }
+    }
+
+    const affectedProductIds = results.map((result) => result.productId);
+    if (affectedProductIds.length > 0) {
+      const recipes = await Recipe.find({
+        $or: [
+          { 'baseIngredients.productId': { $in: affectedProductIds } },
+          { 'toppingOptions.ingredients.productId': { $in: affectedProductIds } },
+          { 'addonOptions.ingredients.productId': { $in: affectedProductIds } }
+        ]
+      }).select('menuItemId').lean();
+      const menuItemIds = [...new Set(
+        recipes.map((recipe) => recipe.menuItemId?.toString()).filter(Boolean)
+      )];
+      for (const menuItemId of menuItemIds) {
+        await calibrateSingleMenuStockForAllWarehouses(menuItemId);
       }
     }
 

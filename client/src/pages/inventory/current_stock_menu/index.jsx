@@ -201,6 +201,24 @@ const CurrentStockManagement = () => {
                         />
                     </div>
                 </div>
+                <div className="flex items-center justify-between rounded border border-gray-100 bg-gray-50 px-3 py-2">
+                    <p className="text-xs text-gray-500">
+                        Menampilkan {filteredData.length} dari {originalData.length} stok menu
+                    </p>
+                    {(selectedCategory || tempSearch || selectedWarehouse) && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSelectedCategory("");
+                                setTempSearch("");
+                                setSelectedWarehouse("");
+                            }}
+                            className="text-xs font-medium text-green-800 hover:underline"
+                        >
+                            Reset semua filter
+                        </button>
+                    )}
+                </div>
 
                 {/* Table */}
                 <div className="overflow-x-auto rounded bg-white shadow-sm border border-gray-100">

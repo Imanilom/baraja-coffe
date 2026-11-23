@@ -3,6 +3,8 @@ import ProductStock from '../models/modul_menu/ProductStock.model.js';
 import StockMovement from '../models/modul_menu/StockMovement.model.js';
 import Warehouse from '../models/modul_market/Warehouse.model.js';
 import Product from '../models/modul_market/Product.model.js';
+import Recipe from '../models/modul_menu/Recipe.model.js';
+import { calibrateSingleMenuStockForAllWarehouses } from '../jobs/stockCalibration.job.js';
 const MAX_RETRY_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 100; // 100ms delay antara retry
 
@@ -323,6 +325,108 @@ export const getStockMovements = async (req, res) => {
   } catch (error) {
     console.error('Error fetching movements:', error);
     res.status(500).json({ success: false, message: 'Gagal mengambil riwayat stok' });
+  }
+};
+
+export const adjustProductStock = async (req, res) => {
+  const { productId } = req.params;
+  const { warehouseId, actualStock, handledBy = 'system', notes = '' } = req.body;
+
+  if (!mongoose.Types.ObjectId.isValid(productId)) {
+    return res.status(400).json({ success: false, message: 'ID bahan baku tidak valid' });
+  }
+  if (!mongoose.Types.ObjectId.isValid(warehouseId)) {
+    return res.status(400).json({ success: false, message: 'ID gudang tidak valid' });
+  }
+  const actual = Number(actualStock);
+  if (!Number.isFinite(actual) || actual < 0) {
+    return res.status(400).json({ success: false, message: 'Stok aktual harus berupa angka tidak negatif' });
+  }
+
+  try {
+    const [product, warehouse] = await Promise.all([
+      Product.findById(productId).select('name sku category unit'),
+      Warehouse.findById(warehouseId).select('name code')
+    ]);
+    if (!product) return res.status(404).json({ success: false, message: 'Bahan baku tidak ditemukan' });
+    if (!warehouse) return res.status(404).json({ success: false, message: 'Gudang tidak ditemukan' });
+
+    let stock = await ProductStock.findOne({ productId, warehouse: warehouseId });
+    if (!stock) {
+      stock = new ProductStock({
+        productId,
+        warehouse: warehouseId,
+        currentStock: 0,
+        minStock: 0,
+        category: product.category?.name || product.category || 'unknown',
+        movements: []
+      });
+    }
+
+    const previousStock = Number(stock.currentStock) || 0;
+    const difference = actual - previousStock;
+    if (difference !== 0) {
+      stock.movements.push({
+        quantity: difference,
+        type: 'adjustment',
+        notes: notes || `Penyesuaian stok: ${previousStock} -> ${actual}`,
+        destinationWarehouse: warehouseId,
+        handledBy,
+        date: new Date()
+      });
+      stock.currentStock = actual;
+    }
+    await stock.save();
+
+    if (difference !== 0) {
+      await StockMovement.create({
+        date: new Date(),
+        productId,
+        productStockId: stock._id,
+        warehouseId,
+        referenceId: stock._id,
+        referenceType: 'Adjustment',
+        quantity: Math.abs(difference),
+        type: 'adjustment',
+        movementType: 'STOCK_ADJUSTMENT',
+        direction: 'ADJUSTMENT',
+        unit: product.unit?.toString() || '',
+        balanceBefore: previousStock,
+        balanceAfter: actual,
+        notes: notes || `Penyesuaian stok: ${previousStock} -> ${actual}`,
+        createdBy: handledBy
+      });
+    }
+
+    const recipes = await Recipe.find({
+      $or: [
+        { 'baseIngredients.productId': productId },
+        { 'toppingOptions.ingredients.productId': productId },
+        { 'addonOptions.ingredients.productId': productId }
+      ]
+    }).select('menuItemId').lean();
+    for (const recipe of [...new Set(recipes.map((item) => item.menuItemId?.toString()).filter(Boolean))]) {
+      await calibrateSingleMenuStockForAllWarehouses(recipe);
+    }
+
+    return res.json({
+      success: true,
+      message: 'Stok bahan baku berhasil disesuaikan',
+      data: {
+        productId,
+        warehouseId,
+        previousStock,
+        actualStock: actual,
+        difference
+      }
+    });
+  } catch (error) {
+    console.error('Gagal menyesuaikan stok bahan baku:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Gagal menyesuaikan stok bahan baku',
+      error: error.message
+    });
   }
 };
 
