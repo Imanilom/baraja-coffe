@@ -9,6 +9,7 @@
     "start": "node api/index.js",
     "seed": "node api/seeders/areaSeeder.js",
     "test:receiving-integration": "node api/test/receiving-integration.test.js",
+    "test:store-inventory-integration": "node api/test/store-inventory-integration.test.js",
     "db:import": "docker exec baraja_mongodb mongorestore --username admin --password rahasia_lokal --authenticationDatabase admin --drop /backup",
     "build": "npm install && npm install --prefix client && npm run build --prefix client"
   },

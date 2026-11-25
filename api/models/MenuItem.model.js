@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { recipeQuantityToStockQuantity } from '../utils/recipeUnitConversion.js';
 
 const MenuItemSchema = new mongoose.Schema({
   name: {
@@ -199,7 +200,10 @@ MenuItemSchema.pre('save', async function (next) {
       let totalCost = 0;
       for (const ing of recipe.baseIngredients) {
         const product = await mongoose.model('Product').findById(ing.productId);
-        if (product) totalCost += (product.suppliers[0]?.price || 0) * ing.quantity;
+        if (product) {
+          totalCost += (product.suppliers[0]?.price || 0) *
+            recipeQuantityToStockQuantity(ing.quantity, product, ing.unit);
+        }
       }
       this.costPrice = totalCost;
     }

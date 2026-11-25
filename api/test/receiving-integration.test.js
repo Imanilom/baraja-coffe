@@ -419,6 +419,57 @@ try {
   assert.equal(calibratedMenu.availableStock, 0);
   assert.equal(calibratedMenu.isActive, false, 'sales that exhaust main ingredients deactivate the menu');
 
+  const chickenProduct = await Product.create({
+    sku: 'RECIPE-CONVERSION-CHICKEN',
+    name: 'Ayam',
+    category: 'food',
+    unit: 'kg',
+    recipeUnit: 'potong',
+    recipeConversionFactor: 8
+  });
+  const chickenMenu = await MenuItem.create({
+    name: 'Chicken Conversion Test Menu',
+    price: 25000,
+    workstation: 'kitchen'
+  });
+  await ProductStock.create({
+    productId: chickenProduct._id,
+    warehouse: kitchenWarehouse._id,
+    currentStock: 3
+  });
+  await saveStoreRecipe({
+    menuItemId: chickenMenu._id.toString(),
+    baseIngredients: [{
+      productId: chickenProduct._id.toString(),
+      quantity: 4,
+      unit: 'potong',
+      isDefault: true
+    }]
+  });
+  assert.equal(
+    await calculateMenuItemStockForWarehouse(chickenMenu._id, kitchenWarehouse._id),
+    6,
+    '3 kg converted to 24 pieces supports six portions at 4 pieces each'
+  );
+  const chickenOrderId = new mongoose.Types.ObjectId();
+  await updateInventoryHandler({
+    orderId: chickenOrderId,
+    handledBy: 'integration-test',
+    items: [{ menuItem: chickenMenu._id.toString(), quantity: 2 }]
+  });
+  const chickenStockAfterSales = await ProductStock.findOne({
+    productId: chickenProduct._id,
+    warehouse: kitchenWarehouse._id
+  });
+  assert.equal(chickenStockAfterSales.currentStock, 2);
+  assert.equal(
+    chickenStockAfterSales.movements
+      .filter((movement) => movement.referenceId?.toString() === chickenOrderId.toString())
+      .reduce((sum, movement) => sum + movement.quantity, 0),
+    1,
+    'two servings at four pieces each consume one kilogram'
+  );
+
   const overReceiptPayload = {
     ...payload,
     event_id: randomUUID(),

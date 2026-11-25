@@ -1,7 +1,10 @@
 import {
+  createStoreIngredient as createStoreIngredientRecord,
+  deleteStoreIngredient as deleteStoreIngredientRecord,
   getStoreInventory,
   getStoreRecipes,
-  saveStoreRecipe
+  saveStoreRecipe,
+  updateStoreIngredient as updateStoreIngredientRecord
 } from '../services/storeInventoryIntegration.service.js';
 
 const respondError = (res, error) => {
@@ -18,6 +21,45 @@ const respondError = (res, error) => {
 export async function listStoreInventory(req, res) {
   try {
     return res.json({ success: true, data: await getStoreInventory() });
+  } catch (error) {
+    return respondError(res, error);
+  }
+}
+
+export async function createStoreIngredient(req, res) {
+  try {
+    const data = await createStoreIngredientRecord(req.body || {});
+    return res.status(201).json({
+      success: true,
+      message: 'Bahan baku berhasil dibuat.',
+      data
+    });
+  } catch (error) {
+    return respondError(res, error);
+  }
+}
+
+export async function updateStoreIngredient(req, res) {
+  try {
+    const data = await updateStoreIngredientRecord(req.params.productId, req.body || {});
+    return res.json({
+      success: true,
+      message: 'Bahan baku berhasil diperbarui.',
+      data
+    });
+  } catch (error) {
+    return respondError(res, error);
+  }
+}
+
+export async function deleteStoreIngredient(req, res) {
+  try {
+    const data = await deleteStoreIngredientRecord(req.params.productId);
+    return res.json({
+      success: true,
+      message: 'Bahan baku berhasil dihapus.',
+      data
+    });
   } catch (error) {
     return respondError(res, error);
   }

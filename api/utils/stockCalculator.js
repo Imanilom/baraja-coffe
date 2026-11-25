@@ -4,7 +4,18 @@ import Recipe from '../models/modul_menu/Recipe.model.js';
 import ProductStock from '../models/modul_menu/ProductStock.model.js';
 import MenuStock from '../models/modul_menu/MenuStock.model.js';
 import Warehouse from '../models/modul_market/Warehouse.model.js';
+import Product from '../models/modul_market/Product.model.js';
 import { MenuItem } from '../models/MenuItem.model.js';
+import { recipeQuantityToStockQuantity, stockQuantityToRecipeQuantity } from './recipeUnitConversion.js';
+
+async function getIngredientProduct(ingredient) {
+  const product = ingredient?.productId;
+  if (product?.recipeConversionFactor !== undefined) return product;
+  if (!product) return null;
+  return Product.findById(product)
+    .select('recipeUnit recipeConversionFactor')
+    .lean();
+}
 
 /**
  * Get Workstation-Warehouse Mapping
@@ -62,7 +73,9 @@ export async function calculateMenuItemStockForWarehouse(menuItemId, warehouseId
     }
 
     // Get recipe for menu item
-    const recipe = await Recipe.findOne({ menuItemId }).session(session);
+    const recipe = await Recipe.findOne({ menuItemId })
+      .populate('baseIngredients.productId', 'recipeUnit recipeConversionFactor')
+      .session(session);
     if (!recipe) {
       console.log(`No recipe found for menu item: ${menuItemId}`);
       return 0;
@@ -86,7 +99,11 @@ export async function calculateMenuItemStockForWarehouse(menuItemId, warehouseId
       console.log(`Product ${ingredient.productId} stock in warehouse ${warehouseId}: ${warehouseStock}`);
 
       // Calculate how many portions can be made with available stock
-      const requiredQuantity = ingredient.quantity || 1;
+      const requiredQuantity = recipeQuantityToStockQuantity(
+        ingredient.quantity || 1,
+        ingredient.productId,
+        ingredient.unit
+      );
       if (requiredQuantity <= 0) continue;
 
       const portions = Math.floor(warehouseStock / requiredQuantity);
@@ -145,7 +162,12 @@ export const calculateMaxPortionsForWarehouse = async (ingredients, warehouseId)
       });
 
       const availableQty = stockDoc?.currentStock || 0;
-      const requiredPerPortion = ing.quantity || 1;
+      const product = await getIngredientProduct(ing);
+      const requiredPerPortion = recipeQuantityToStockQuantity(
+        ing.quantity || 1,
+        product,
+        ing.unit
+      );
 
       if (requiredPerPortion <= 0) continue;
       if (availableQty === 0) return 0;
@@ -238,7 +260,8 @@ export async function getDetailedMenuItemStockPerWarehouse(menuItemId) {
       return { availableStock: 0, warehouses: [] };
     }
 
-    const recipe = await Recipe.findOne({ menuItemId });
+    const recipe = await Recipe.findOne({ menuItemId })
+      .populate('baseIngredients.productId', 'recipeUnit recipeConversionFactor');
     if (!recipe) {
       return { availableStock: 0, warehouses: [] };
     }
@@ -263,7 +286,18 @@ export async function getDetailedMenuItemStockPerWarehouse(menuItemId) {
         });
 
         const stockQty = productStock?.currentStock || 0;
+        const product = await getIngredientProduct(ingredient);
         const requiredQty = ingredient.quantity || 1;
+        const requiredStockQty = recipeQuantityToStockQuantity(
+          requiredQty,
+          product,
+          ingredient.unit
+        );
+        const recipeAvailableQty = stockQuantityToRecipeQuantity(
+          stockQty,
+          product,
+          ingredient.unit
+        );
         
         ingredientDetails.push({
           productId: ingredient.productId,
@@ -271,10 +305,14 @@ export async function getDetailedMenuItemStockPerWarehouse(menuItemId) {
           isDefault: Boolean(ingredient.isDefault),
           requiredQuantity: requiredQty,
           available: stockQty,
-          maxPortions: Math.floor(stockQty / requiredQty)
+          maxPortions: Math.floor(recipeAvailableQty / requiredQty),
+          requiredStockQuantity: requiredStockQty,
+          unit: ingredient.unit
         });
         if (ingredient.isDefault) {
-          mainIngredientPortions.push(Math.floor(stockQty / requiredQty));
+          mainIngredientPortions.push(
+            Math.floor(recipeAvailableQty / requiredQty)
+          );
         }
       }
 

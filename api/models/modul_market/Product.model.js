@@ -43,6 +43,16 @@ const productSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  recipeUnit: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  recipeConversionFactor: {
+    type: Number,
+    min: 0.000000001,
+    default: 1
+  },
   minimumrequest: {
     type: Number,
     default: 1,

@@ -3,6 +3,7 @@ import ProductStock from '../models/modul_menu/ProductStock.model.js';
 import mongoose from 'mongoose';
 import { MenuItem } from '../models/MenuItem.model.js';
 import Recipe from '../models/modul_menu/Recipe.model.js';
+import { recipeQuantityToStockQuantity } from './recipeUnitConversion.js';
 
 export const updateStock = async (productId, quantity, type, referenceId, notes = '') => {
   await ProductStock.findOneAndUpdate(
@@ -31,13 +32,17 @@ export const produceMenuItem = async (menuItemId, quantity, options = {}) => {
   const [menuItem, recipe] = await Promise.all([
     MenuItem.findById(menuItemId),
     Recipe.findOne({ menuItemId })
+      .populate('baseIngredients.productId', 'recipeUnit recipeConversionFactor')
+      .populate('toppingOptions.ingredients.productId', 'recipeUnit recipeConversionFactor')
+      .populate('addonOptions.ingredients.productId', 'recipeUnit recipeConversionFactor')
   ]);
 
   // 1. Kurangi bahan dasar
   for (const ing of recipe.baseIngredients) {
     await updateStock(
       ing.productId, 
-      ing.quantity * quantity, 
+      recipeQuantityToStockQuantity(ing.quantity, ing.productId, ing.unit) *
+        quantity,
       'out',
       menuItemId,
       `Produksi ${menuItem.name}`
@@ -50,7 +55,13 @@ export const produceMenuItem = async (menuItemId, quantity, options = {}) => {
       const toppingRecipe = recipe.toppingOptions.find(t => t.toppingName === topping);
       if (toppingRecipe) {
         for (const ing of toppingRecipe.ingredients) {
-          await updateStock(ing.productId, ing.quantity * quantity, 'out', menuItemId);
+          await updateStock(
+            ing.productId,
+            recipeQuantityToStockQuantity(ing.quantity, ing.productId, ing.unit) *
+              quantity,
+            'out',
+            menuItemId
+          );
         }
       }
     }
@@ -64,7 +75,13 @@ export const produceMenuItem = async (menuItemId, quantity, options = {}) => {
       );
       if (addonRecipe) {
         for (const ing of addonRecipe.ingredients) {
-          await updateStock(ing.productId, ing.quantity * quantity, 'out', menuItemId);
+          await updateStock(
+            ing.productId,
+            recipeQuantityToStockQuantity(ing.quantity, ing.productId, ing.unit) *
+              quantity,
+            'out',
+            menuItemId
+          );
         }
       }
     }

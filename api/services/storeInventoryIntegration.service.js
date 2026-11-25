@@ -1,23 +1,88 @@
 import mongoose from 'mongoose';
+import Debt from '../models/modul_market/Debt.model.js';
+import DeliveryTracking from '../models/modul_market/DeliveryTracking.model.js';
+import MarketList from '../models/modul_market/MarketList.model.js';
 import { MenuItem } from '../models/MenuItem.model.js';
 import MenuStock from '../models/modul_menu/MenuStock.model.js';
 import Product from '../models/modul_market/Product.model.js';
+import Request from '../models/modul_market/Request.model.js';
 import ProductStock from '../models/modul_menu/ProductStock.model.js';
 import Recipe from '../models/modul_menu/Recipe.model.js';
+import StockMovement from '../models/modul_menu/StockMovement.model.js';
+import GoodsReceiptItem from '../models/modul_inventory/GoodsReceiptItem.model.js';
+import IntegrationMapping from '../models/modul_inventory/IntegrationMapping.model.js';
+import StoreWasteIntegration from '../models/modul_inventory/StoreWasteIntegration.model.js';
+import Warehouse from '../models/modul_market/Warehouse.model.js';
 import { calculateCostPrice } from '../controllers/Recipe.controller.js';
 import { calibrateSingleMenuStockForAllWarehouses } from '../jobs/stockCalibration.job.js';
 import { getWorkstationWarehouseMapping } from '../utils/stockCalculator.js';
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 const idString = (value) => value?._id?.toString() || value?.toString() || '';
+const normalizeUnit = (value) => String(value || '').trim().toLowerCase();
+const ingredientCategories = new Set([
+  'food',
+  'beverages',
+  'packaging',
+  'instan',
+  'perlengkapan'
+]);
+
+function normalizeIngredientFields(input, partial = false) {
+  const fields = {};
+  for (const key of ['sku', 'name', 'category', 'unit']) {
+    if (input[key] === undefined && partial) continue;
+    const value = String(input[key] ?? '').trim();
+    if (!value) throw httpError(400, `${key} wajib diisi.`);
+    fields[key] = key === 'sku' ? value.toUpperCase() : value;
+  }
+  const recipeUnit = input.recipe_unit ?? input.recipeUnit;
+  if (recipeUnit !== undefined || !partial) {
+    const value = String(recipeUnit ?? fields.unit ?? '').trim();
+    if (!value) throw httpError(400, 'Satuan resep wajib diisi.');
+    fields.recipeUnit = value;
+  }
+  const recipeConversionFactor = input.recipe_conversion_factor ??
+    input.recipeConversionFactor;
+  if (recipeConversionFactor !== undefined || !partial) {
+    const value = Number(recipeConversionFactor ?? 1);
+    if (!Number.isFinite(value) || value <= 0) {
+      throw httpError(400, 'Rasio konversi resep harus lebih besar dari 0.');
+    }
+    fields.recipeConversionFactor = value;
+  }
+  if (fields.category && !ingredientCategories.has(fields.category)) {
+    throw httpError(400, 'Kategori bahan baku tidak valid.');
+  }
+  if (partial && Object.keys(fields).length === 0) {
+    throw httpError(400, 'Isi setidaknya satu data bahan baku untuk diperbarui.');
+  }
+  return fields;
+}
+
+function serializeIngredient(product) {
+  return {
+    product_id: product._id.toString(),
+    sku: product.sku,
+    name: product.name,
+    category: product.category,
+    unit: product.unit,
+    recipe_unit: product.recipeUnit || product.unit,
+    recipe_conversion_factor: Number(product.recipeConversionFactor) || 1
+  };
+}
 
 export async function getStoreInventory() {
-  const [products, productStocks, menuItems, menuStocks, recipes] = await Promise.all([
-    Product.find().select('name sku category unit').sort({ name: 1 }).lean(),
+  const [products, productStocks, activeWarehouses, menuItems, menuStocks, recipes] = await Promise.all([
+    Product.find()
+      .select('name sku category unit recipeUnit recipeConversionFactor')
+      .sort({ name: 1 })
+      .lean(),
     ProductStock.find()
       .select('productId warehouse currentStock minStock')
       .populate('warehouse', 'name code')
       .lean(),
+    Warehouse.find({ isActive: true }).select('name code').sort({ name: 1 }).lean(),
     MenuItem.find()
       .select('name price mainCategory workstation availableStock warehouseStocks isActive')
       .sort({ name: 1 })
@@ -60,12 +125,29 @@ export async function getStoreInventory() {
   return {
     ingredients: products.map((product) => {
       const warehouses = productStocksById.get(product._id.toString()) || [];
+      const existingWarehouseIds = new Set(
+        warehouses.map((warehouse) => warehouse.warehouse_id)
+      );
+      for (const warehouse of activeWarehouses) {
+        const warehouseId = warehouse._id.toString();
+        if (!existingWarehouseIds.has(warehouseId)) {
+          warehouses.push({
+            warehouse_id: warehouseId,
+            warehouse_name: warehouse.name,
+            warehouse_code: warehouse.code,
+            current_stock: 0,
+            minimum_stock: 0
+          });
+        }
+      }
       return {
         product_id: product._id.toString(),
         name: product.name,
         sku: product.sku,
         category: product.category,
         unit: product.unit,
+        recipe_unit: product.recipeUnit || product.unit,
+        recipe_conversion_factor: Number(product.recipeConversionFactor) || 1,
         current_stock: warehouses.reduce((sum, item) => sum + item.current_stock, 0),
         minimum_stock: warehouses.reduce((sum, item) => sum + item.minimum_stock, 0),
         warehouses
@@ -85,13 +167,184 @@ export async function getStoreInventory() {
   };
 }
 
+export async function createStoreIngredient(input) {
+  const fields = normalizeIngredientFields(input);
+  const product = await Product.create(fields);
+  return serializeIngredient(product);
+}
+
+export async function updateStoreIngredient(productId, input) {
+  if (!mongoose.Types.ObjectId.isValid(productId)) {
+    throw httpError(400, 'ID bahan baku tidak valid.');
+  }
+  const product = await Product.findById(productId);
+  if (!product) throw httpError(404, 'Bahan baku tidak ditemukan.');
+  const fields = normalizeIngredientFields(input, true);
+  if (fields.recipeConversionFactor !== undefined &&
+      fields.recipeUnit === undefined &&
+      !product.recipeUnit &&
+      fields.recipeConversionFactor !== 1) {
+    throw httpError(400, 'Rasio konversi memerlukan satuan resep.');
+  }
+  if (fields.unit !== undefined &&
+      fields.unit !== product.unit &&
+      fields.recipeUnit === undefined) {
+    const hasSimpleConversion =
+      (product.recipeUnit || product.unit) === product.unit &&
+      Number(product.recipeConversionFactor || 1) === 1;
+    if (!hasSimpleConversion) {
+      throw httpError(
+        400,
+        'Perubahan satuan stok harus menyertakan satuan resep dan rasio konversi.'
+      );
+    }
+    fields.recipeUnit = fields.unit;
+  }
+  const conversionChanged =
+    (fields.recipeUnit !== undefined &&
+      fields.recipeUnit !== (product.recipeUnit || product.unit)) ||
+    (fields.recipeConversionFactor !== undefined &&
+      fields.recipeConversionFactor !== Number(product.recipeConversionFactor || 1));
+  let affectedRecipes = [];
+  if (conversionChanged) {
+    const newRecipeUnit = fields.recipeUnit || product.recipeUnit || product.unit;
+    const newConversionFactor =
+      fields.recipeConversionFactor ?? Number(product.recipeConversionFactor || 1);
+    affectedRecipes = await Recipe.find({
+      $or: [
+        { 'baseIngredients.productId': product._id },
+        { 'toppingOptions.ingredients.productId': product._id },
+        { 'addonOptions.ingredients.productId': product._id }
+      ]
+    });
+    if (fields.unit !== undefined &&
+        fields.unit !== product.unit &&
+        affectedRecipes.length > 0) {
+      throw httpError(409, 'Satuan stok tidak dapat diubah karena bahan sudah dipakai dalam resep.');
+    }
+
+    for (const recipe of affectedRecipes) {
+      const recipeIngredients = [
+        recipe.baseIngredients || [],
+        ...(recipe.toppingOptions || []).map((option) => option.ingredients || []),
+        ...(recipe.addonOptions || []).map((option) => option.ingredients || [])
+      ].flat();
+      for (const ingredient of recipeIngredients) {
+        if (idString(ingredient.productId) !== product._id.toString()) continue;
+        const ingredientUnit = normalizeUnit(ingredient.unit);
+        const previousRecipeUnit = normalizeUnit(product.recipeUnit);
+        const stockUnit = normalizeUnit(product.unit);
+        const previousFactor = Number(product.recipeConversionFactor || 1);
+        const sourceFactor = previousRecipeUnit &&
+            ingredientUnit === previousRecipeUnit
+          ? previousFactor
+          : ingredientUnit === stockUnit
+            ? 1
+            : null;
+        if (!sourceFactor || !Number.isFinite(sourceFactor)) {
+          throw httpError(
+            409,
+            `Resep ${recipe._id} memakai satuan ${ingredient.unit} yang tidak dapat dikonversi otomatis.`
+          );
+        }
+        ingredient.quantity = Number(
+          (
+            (Number(ingredient.quantity) / sourceFactor) *
+            newConversionFactor
+          ).toPrecision(12)
+        );
+        ingredient.unit = newRecipeUnit;
+      }
+    }
+  }
+  Object.assign(product, fields);
+  await product.save();
+  if (conversionChanged) {
+    for (const recipe of affectedRecipes) await recipe.save();
+    const menuItemIds = [...new Set(
+      affectedRecipes.map((recipe) => idString(recipe.menuItemId)).filter(Boolean)
+    )];
+    for (const menuItemId of menuItemIds) {
+      const recipe = affectedRecipes.find(
+        (entry) => idString(entry.menuItemId) === menuItemId
+      );
+      const menuItem = await MenuItem.findById(menuItemId);
+      if (menuItem && recipe) {
+        menuItem.costPrice = await calculateCostPrice(menuItemId, recipe);
+        await menuItem.save();
+        const calibration = await calibrateSingleMenuStockForAllWarehouses(menuItemId);
+        if (!calibration.success ||
+            calibration.warehouses?.some((warehouse) => warehouse.success === false)) {
+          throw httpError(500, `Konversi tersimpan, tetapi kalkulasi stok menu ${menuItem.name} gagal.`);
+        }
+      }
+    }
+  }
+  return serializeIngredient(product);
+}
+
+export async function deleteStoreIngredient(productId) {
+  if (!mongoose.Types.ObjectId.isValid(productId)) {
+    throw httpError(400, 'ID bahan baku tidak valid.');
+  }
+  const product = await Product.findById(productId).select('_id name');
+  if (!product) throw httpError(404, 'Bahan baku tidak ditemukan.');
+
+  const [recipeUsage, stockRecords, stockMovement, otherReferences] = await Promise.all([
+    Recipe.exists({
+      $or: [
+        { 'baseIngredients.productId': product._id },
+        { 'toppingOptions.ingredients.productId': product._id },
+        { 'addonOptions.ingredients.productId': product._id }
+      ]
+    }),
+    ProductStock.find({ productId: product._id })
+      .select('currentStock movements')
+      .lean(),
+    StockMovement.exists({ productId: product._id }),
+    Promise.all([
+      GoodsReceiptItem.exists({ productId: product._id }),
+      StoreWasteIntegration.exists({ productId: product._id }),
+      MarketList.exists({ 'items.productId': product._id }),
+      Request.exists({
+        $or: [
+          { 'transferItems.productId': product._id },
+          { 'purchaseItems.productId': product._id }
+        ]
+      }),
+      DeliveryTracking.exists({ 'items.productId': product._id }),
+      Debt.exists({ productId: product._id }),
+      IntegrationMapping.exists({
+        entityType: 'PRODUCT',
+        internalId: product._id
+      })
+    ])
+  ]);
+
+  if (recipeUsage) {
+    throw httpError(409, 'Bahan baku masih digunakan dalam resep. Hapus dari resep terlebih dahulu.');
+  }
+  if (stockMovement || stockRecords.some((stock) =>
+    Number(stock.currentStock) > 0 || (stock.movements || []).length > 0
+  )) {
+    throw httpError(409, 'Bahan baku memiliki stok atau riwayat stok dan tidak dapat dihapus.');
+  }
+  if (otherReferences.some(Boolean)) {
+    throw httpError(409, 'Bahan baku memiliki riwayat transaksi dan tidak dapat dihapus.');
+  }
+
+  await ProductStock.deleteMany({ productId: product._id });
+  await Product.deleteOne({ _id: product._id });
+  return { product_id: product._id.toString(), name: product.name };
+}
+
 export async function getStoreRecipes() {
   const [recipes, menus, products] = await Promise.all([
     Recipe.find()
       .populate('menuItemId', 'name price workstation isActive availableStock')
-      .populate('baseIngredients.productId', 'name sku unit')
-      .populate('toppingOptions.ingredients.productId', 'name sku unit')
-      .populate('addonOptions.ingredients.productId', 'name sku unit')
+      .populate('baseIngredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
+      .populate('toppingOptions.ingredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
+      .populate('addonOptions.ingredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
       .sort({ createdAt: -1 })
       .lean(),
     MenuItem.find()
@@ -99,7 +352,7 @@ export async function getStoreRecipes() {
       .sort({ name: 1 })
       .lean(),
     Product.find()
-      .select('name sku unit category')
+      .select('name sku unit category recipeUnit recipeConversionFactor')
       .sort({ name: 1 })
       .lean()
   ]);
@@ -119,6 +372,8 @@ export async function getStoreRecipes() {
       name: product.name,
       sku: product.sku,
       unit: product.unit,
+      recipe_unit: product.recipeUnit || product.unit,
+      recipe_conversion_factor: Number(product.recipeConversionFactor) || 1,
       category: product.category
     }))
   };
@@ -151,11 +406,21 @@ export async function saveStoreRecipe({ recipeId, menuItemId, baseIngredients })
   const ingredients = validateBaseIngredients(baseIngredients);
   const productIds = [...new Set(ingredients.map((ingredient) => ingredient.productId))];
   const products = await Product.find({ _id: { $in: productIds } })
-    .select('name sku')
+    .select('name sku unit recipeUnit recipeConversionFactor')
     .lean();
   const productById = new Map(products.map((product) => [product._id.toString(), product]));
   if (productById.size !== productIds.length) {
     throw httpError(422, 'Salah satu bahan tidak ditemukan di master Baraja Coffee.');
+  }
+  for (const ingredient of ingredients) {
+    const product = productById.get(ingredient.productId);
+    const recipeUnit = String(product.recipeUnit || '').trim().toLowerCase();
+    if (recipeUnit && recipeUnit !== ingredient.unit.trim().toLowerCase()) {
+      throw httpError(
+        422,
+        `Satuan resep untuk ${product.name} harus ${product.recipeUnit}.`
+      );
+    }
   }
 
   const baseIngredientsWithSnapshot = ingredients.map((ingredient) => ({

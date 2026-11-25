@@ -7,6 +7,7 @@ import { MenuItem } from '../../models/MenuItem.model.js';
 import Product from '../../models/modul_market/Product.model.js';
 import { LockUtil } from '../../utils/lock.util.js';
 import { calibrateSingleMenuStockForAllWarehouses } from '../../jobs/stockCalibration.job.js';
+import { recipeQuantityToStockQuantity } from '../../utils/recipeUnitConversion.js';
 
 /**
  * UPDATE INVENTORY HANDLER - ENHANCED VERSION WITH ATOMIC LOCK
@@ -53,9 +54,9 @@ export async function updateInventoryHandler({ orderId, items, handledBy }) {
         // Ambil data dengan populate yang benar - dengan error handling
         const [recipes, menuStocks, menuItems, allProducts] = await Promise.all([
           Recipe.find({ menuItemId: { $in: menuItemIds } })
-            .populate('baseIngredients.productId', 'name sku')
-            .populate('toppingOptions.ingredients.productId', 'name sku')
-            .populate('addonOptions.ingredients.productId', 'name sku')
+            .populate('baseIngredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
+            .populate('toppingOptions.ingredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
+            .populate('addonOptions.ingredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
             .session(session)
             .catch(error => {
               console.warn('⚠️ Error fetching recipes:', error.message);
@@ -172,7 +173,12 @@ export async function updateInventoryHandler({ orderId, items, handledBy }) {
             // ✅ SAFE QUANTITY CALCULATION
             const ingredientQty = Number(ingredient.quantity) || 0;
             const itemQty = Number(requiredQty) || 1;
-            const totalRequired = ingredientQty * itemQty;
+            const totalRequired =
+              recipeQuantityToStockQuantity(
+                ingredientQty,
+                productId,
+                ingredient.unit
+              ) * itemQty;
 
             if (totalRequired <= 0) {
               console.warn(`⚠️ [SAFE MODE] Total required <= 0: ${totalRequired}`);

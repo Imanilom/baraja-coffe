@@ -3,6 +3,7 @@ import { Order } from '../models/order.model.js';
 import Recipe from '../models/modul_menu/Recipe.model.js';
 import Product from '../models/modul_market/Product.model.js';
 import ProductStock from '../models/modul_menu/ProductStock.model.js';
+import { recipeQuantityToStockQuantity } from '../utils/recipeUnitConversion.js';
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const validDate = (value) => {
@@ -15,11 +16,22 @@ const addIngredientUsage = (target, ingredients, quantity) => {
   for (const ingredient of ingredients || []) {
     const productId = idOf(ingredient.productId);
     const recipeQuantity = Number(ingredient.quantity);
-    const required = recipeQuantity * quantity;
+    const product = ingredient.productId && typeof ingredient.productId === 'object'
+      ? ingredient.productId
+      : null;
+    const usesConfiguredRecipeUnit =
+      product?.recipeUnit?.trim().toLowerCase() ===
+      String(ingredient.unit || '').trim().toLowerCase();
+    const requiredPerSale = recipeQuantityToStockQuantity(
+      recipeQuantity,
+      product,
+      ingredient.unit
+    );
+    const required = requiredPerSale * quantity;
     if (!productId || !Number.isFinite(required) || required <= 0) continue;
     const existing = target.get(productId) || {
       expectedConsumption: 0,
-      unit: ingredient.unit || '',
+      unit: usesConfiguredRecipeUnit ? product.unit : ingredient.unit || product?.unit || '',
       productName: ingredient.productName || '',
       sku: ingredient.productSku || ''
     };
@@ -53,7 +65,11 @@ export async function getSalesIngredientReconciliation(req, res) {
         .filter((id) => mongoose.Types.ObjectId.isValid(id))
     ))];
     const recipes = menuItemIds.length
-      ? await Recipe.find({ menuItemId: { $in: menuItemIds } }).lean()
+      ? await Recipe.find({ menuItemId: { $in: menuItemIds } })
+          .populate('baseIngredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
+          .populate('toppingOptions.ingredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
+          .populate('addonOptions.ingredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
+          .lean()
       : [];
     const recipeByMenuItem = new Map(recipes.map((recipe) => [recipe.menuItemId.toString(), recipe]));
     const expectedByProduct = new Map();
