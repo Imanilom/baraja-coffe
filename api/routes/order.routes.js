@@ -71,7 +71,7 @@ import {
 } from '../controllers/gro.controller.js';
 
 import { verifyToken } from '../utils/verifyUser.js';
-import { midtransWebhook, btnQrisWebhook } from '../controllers/webhookController.js';
+import { midtransWebhook } from '../controllers/webhookController.js';
 import { createAppOrder } from '../controllers/testapporder.controller.js';
 import {
   generateBtnCallbackPartnerId,
@@ -81,7 +81,6 @@ import {
   cancelBtnPayment,
   refundBtnPayment
 } from '../controllers/btnPayment.controller.js';
-import { btnQrisCallbackAuth } from '../middlewares/btnQrisCallbackAuth.js';
 import {
   issueBtnCallbackAccessToken,
   requireBtnCallbackOAuth
@@ -119,7 +118,6 @@ router.get("/getPayment/:orderId", getPendingPaymentOrders);
 // router.post("/chargeCash", chargeCash);
 
 router.post('/midtrans/webhook', midtransWebhook);
-router.post('/snap/v1/qr/qr-mpm-notify', btnQrisCallbackAuth, btnQrisWebhook);
 router.post('/btn-qris/oauth/token', issueBtnCallbackAccessToken);
 router.post('/btn-qris/callback-partner-id/generate', verifyToken(['admin', 'superadmin']), generateBtnCallbackPartnerId);
 router.get('/btn-qris/callback-partner-id', requireBtnCallbackOAuth, getBtnCallbackPartnerId);

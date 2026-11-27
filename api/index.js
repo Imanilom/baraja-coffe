@@ -17,6 +17,7 @@ import { startAutoCancelScheduler } from './jobs/orderCheker.job.js';
 import userRoutes from './routes/user.route.js';
 import authRoutes from './routes/auth.route.js';
 import orderRoutes from './routes/order.routes.js';
+import btnQrisCallbackRoutes from './routes/btnQrisCallback.routes.js';
 import menuRoutes from './routes/menu.routes.js';
 import promotionRoutes from './routes/promotion.routes.js';
 import storageRoutes from './routes/storage.routes.js';
@@ -119,6 +120,8 @@ app.use("/images", express.static("api/public/images")); // supaya bisa diakses 
 
 // 🔹 Routes
 app.use('/api', orderRoutes);
+app.use('/api/snap', btnQrisCallbackRoutes);
+app.use('/snap', btnQrisCallbackRoutes);
 app.use('/api/integration', receivingIntegrationRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/vouchers', voucherRoutes);

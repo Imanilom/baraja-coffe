@@ -65,7 +65,7 @@ export const verifyOTP = async (req, res, next) => {
 };
 
 export const signup = async (req, res, next) => {
-  const { username, email, password } = req.body;
+  const { username, email, password, phone } = req.body;
 
   try {
     if (!username || !email || !password) {
@@ -85,6 +85,7 @@ export const signup = async (req, res, next) => {
     const newUser = new User({
       username,
       email,
+      ...(typeof phone === "string" && phone.trim() ? { phone: phone.trim() } : {}),
       password: hashedPassword,
       role: customerRole._id,  // 🔑 pakai ObjectId dari role
       authType: "local",       // set default authType
@@ -106,6 +107,7 @@ export const signup = async (req, res, next) => {
         id: savedUser._id,
         username: savedUser.username,
         email: savedUser.email,
+        phone: savedUser.phone || "",
         role: customerRole.name,   // ✅ tampilkan nama role, bukan ObjectId
         authType: savedUser.authType,
       },
@@ -284,9 +286,12 @@ export const signin = async (req, res, next) => {
 
 
 export const googleAuth = async (req, res) => {
-  const { idToken } = req.body;
+  const { idToken, phone: bodyPhone } = req.body;
 
   try {
+    if (!idToken) {
+      return res.status(400).json({ message: "Google idToken is required" });
+    }
 
     const allowedClientIds = [
       process.env.GOOGLE_CLIENT_ID,
@@ -304,6 +309,7 @@ export const googleAuth = async (req, res) => {
 
     const payload = ticket.getPayload();
     const { email, name, picture } = payload;
+    const phone = typeof bodyPhone === "string" ? bodyPhone.trim() : "";
 
     // Cari role default "customer"
     const customerRole = await Role.findOne({ name: "customer" });
@@ -319,6 +325,7 @@ export const googleAuth = async (req, res) => {
       user = new User({
         username: name,
         email,
+        ...(phone.length >= 10 ? { phone } : {}),
         password: "-", // karena Google login
         profilePicture: picture,
         role: customerRole._id,  // 🔑 simpan ObjectId
@@ -328,6 +335,9 @@ export const googleAuth = async (req, res) => {
     } else {
       // update authType jika user sudah ada
       user.authType = "google";
+      if (phone.length >= 10) {
+        user.phone = phone;
+      }
       await user.save();
       console.log("Updated authType to 'google' for user:", user.email);
     }

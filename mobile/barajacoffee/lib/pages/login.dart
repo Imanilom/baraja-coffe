@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
+import 'package:barajacoffee/services/backend_api.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -35,36 +34,41 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final response = await http.post(
-        Uri.parse('https://bcc4-36-83-134-204.ngrok-free.app/api/auth/signin'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'identifier': _emailController.text,
-          'password': _passwordController.text,
-        }),
+      final responseData = await BackendApi.signIn(
+        identifier: _emailController.text.trim(),
+        password: _passwordController.text,
       );
 
-      final responseData = jsonDecode(response.body);
-
-      if (response.statusCode == 200) {
-        var authBox = Hive.box('authBox');
-        await authBox.put('auth_token', responseData['token']);
-
-        // Navigasi ke home screen
-        Navigator.pushReplacementNamed(context, '/main');
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(responseData['message'] ?? 'Login failed')),
-        );
+      final authBox = Hive.box('authBox');
+      await authBox.put('auth_token', responseData['token']);
+      await authBox.put(
+        'user_id',
+        (responseData['_id'] ?? responseData['id'] ?? '').toString(),
+      );
+      await authBox.put(
+        'user_name',
+        (responseData['username'] ?? '').toString(),
+      );
+      await authBox.put('user_email', (responseData['email'] ?? '').toString());
+      await authBox.put('user_phone', (responseData['phone'] ?? '').toString());
+      if (Hive.isBoxOpen('session')) {
+        await Hive.box('session').put('isLoggedIn', true);
       }
-    } catch (e) {
+
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(context, '/main');
+    } on BackendApiException catch (error) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Terjadi kesalahan pada server')),
+        SnackBar(content: Text(error.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghubungi backend: $e')),
       );
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -141,7 +145,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   onPressed: _isLoading ? null : _signIn,
                   child: _isLoading
                       ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('Masuk', style: TextStyle(color: Colors.white)),
+                      : const Text('Masuk',
+                          style: TextStyle(color: Colors.white)),
                 ),
                 const SizedBox(height: 24),
                 Center(
@@ -152,7 +157,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         WidgetSpan(
                           child: GestureDetector(
-                            onTap: () => Navigator.pushNamed(context, '/register'),
+                            onTap: () =>
+                                Navigator.pushNamed(context, '/register'),
                             child: const Text(
                               'Daftar',
                               style: TextStyle(

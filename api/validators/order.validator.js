@@ -218,7 +218,7 @@ export async function createMidtransSnapTransaction(orderId, amount, customer, p
       secure: true
     },
     // ✅ PERBAIKAN: Konfigurasi untuk menampilkan QR Code
-    enabled_payments: getMidtransPaymentMethods(paymentMethod),
+    enabled_payments: getMidtransPaymentMethods(paymentMethod?.toLowerCase()),
 
     // ✅ TAMBAHAN: Konfigurasi khusus untuk QRIS/GoPay/OVO
     gopay: {

@@ -1,4 +1,5 @@
 import { io } from '../index.js';
+import mongoose from 'mongoose';
 import Payment from '../models/Payment.model.js';
 import { Order } from '../models/order.model.js';
 import Table from '../models/Table.model.js';
@@ -712,8 +713,8 @@ export async function updateTableStatusAfterPayment(order) {
           return;
         }
 
-        table.status = 'occupied';
-        table.is_available = false;
+        table.status = 'available';
+        table.is_available = true;
         table.updatedAt = new Date();
 
         await table.save();
@@ -1101,29 +1102,46 @@ function mapOrderForCashier(order) {
   };
 }
 
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 export const btnQrisWebhook = async (req, res) => {
   let requestId = Math.random().toString(36).substr(2, 9);
   try {
-    const { originalPartnerReferenceNo, originalReferenceNo, latestTransactionStatus, amount, transactionStatusDesc } = req.body;
+    const {
+      originalPartnerReferenceNo,
+      originalReferenceNo,
+      latestTransactionStatus
+    } = req.body || {};
 
-    console.log(`[WEBHOOK BTN ${requestId}] Received notification:`, req.body);
+    console.log(`[WEBHOOK BTN ${requestId}] Received notification:`, {
+      originalPartnerReferenceNo,
+      originalReferenceNo,
+      latestTransactionStatus
+    });
 
     if (!originalPartnerReferenceNo) {
-      return res.status(400).json({ responseCode: "4005202", responseMessage: "Missing fields" });
+      return res.status(400).json({
+        responseCode: '4005202',
+        responseMessage: 'Missing originalPartnerReferenceNo'
+      });
     }
 
-    const orderId = originalPartnerReferenceNo;
+    const orderId = String(originalPartnerReferenceNo).trim();
+    const orderIdRegex = new RegExp(`^${escapeRegExp(orderId)}$`, 'i');
 
-    const result = await LockUtil.withOrderLock(`webhook-btn-${orderId}`, async () => {
+    await LockUtil.withOrderLock(`webhook-btn-${orderId}`, async () => {
       const existingPayment = await Payment.findOne({
         $or: [
-          { order_id: orderId },
-          { payment_code: orderId },
-          { transaction_id: orderId }
+          { order_id: { $regex: orderIdRegex } },
+          { payment_code: { $regex: orderIdRegex } },
+          { transaction_id: originalReferenceNo || orderId }
         ]
       });
 
-      if (!existingPayment) throw new Error('Payment record not found');
+      if (!existingPayment) {
+        console.warn(`[WEBHOOK BTN ${requestId}] Payment record not found for ${orderId}; acknowledging callback`);
+        return;
+      }
 
       let status = 'pending';
       let paymentStatus = 'Pending';
@@ -1145,28 +1163,32 @@ export const btnQrisWebhook = async (req, res) => {
         orderStatus = 'Canceled';
       }
 
-      existingPayment.status = status;
-      if (status === 'settlement') existingPayment.paidAt = new Date();
-
-      const updatedPayment = await Payment.findOneAndUpdate(
+      const receivedAt = new Date();
+      const updatedPayment = await Payment.findByIdAndUpdate(
+        existingPayment._id,
         {
-          $or: [
-            { order_id: orderId },
-            { payment_code: orderId },
-            { transaction_id: orderId }
-          ]
-        },
-        {
-          status: status,
-          paidAt: status === 'settlement' ? new Date() : existingPayment.paidAt,
-          raw_response: { ...existingPayment.raw_response, ...req.body, webhook_received_at: new Date() }
+          status,
+          paidAt: status === 'settlement' ? receivedAt : existingPayment.paidAt,
+          raw_response: {
+            ...(existingPayment.raw_response || {}),
+            callback_payload: req.body,
+            webhook_received_at: receivedAt
+          }
         },
         { new: true, runValidators: true }
       );
 
       const targetOrderId = updatedPayment.order_id;
-      const order = await Order.findOne({ order_id: targetOrderId }).populate('cashierId', 'name').populate('outlet', 'name address');
-      if (!order) throw new Error('Order not found');
+      const orderQuery = mongoose.isValidObjectId(targetOrderId)
+        ? { $or: [{ order_id: targetOrderId }, { _id: targetOrderId }] }
+        : { order_id: { $regex: new RegExp(`^${escapeRegExp(targetOrderId)}$`, 'i') } };
+      const order = await Order.findOne(orderQuery)
+        .populate('cashierId', 'name')
+        .populate('outlet', 'name address');
+      if (!order) {
+        console.warn(`[WEBHOOK BTN ${requestId}] Order record not found for ${targetOrderId}`);
+        return;
+      }
 
       if (orderStatus) order.status = orderStatus;
       if (paymentStatus) order.paymentStatus = paymentStatus;
@@ -1176,12 +1198,15 @@ export const btnQrisWebhook = async (req, res) => {
       const ioInstance = io;
       if (ioInstance) {
         if (status === 'settlement') {
-          ioInstance.to(order.outlet._id.toString()).emit("payment-success", {
-            orderId: order.order_id,
-            paymentId: updatedPayment._id,
-            status: 'success'
-          });
-          ioInstance.to(`order_${order.order_id}`).emit("payment_success", {
+          const outletRoom = order.outlet?._id?.toString();
+          if (outletRoom) {
+            ioInstance.to(outletRoom).emit('payment-success', {
+              orderId: order.order_id,
+              paymentId: updatedPayment._id,
+              status: 'success'
+            });
+          }
+          ioInstance.to(`order_${order.order_id}`).emit('payment_success', {
             order_id: order.order_id,
             status: 'paid'
           });

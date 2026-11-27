@@ -4741,7 +4741,42 @@ const processWebAppOrder = async ({
           : validatedPaymentDetails?.method || 'other';
 
       let midtransRes;
-      if (['btn', 'bsi', 'bjb', 'mandiri'].includes(paymentMethod.toLowerCase()) || 
+      if (validatedPaymentDetails?.gateway === 'snap') {
+        const customer = {
+          name: user || 'Customer',
+          email: contact?.email || '',
+          phone: contact?.phone || ''
+        };
+        midtransRes = await createMidtransSnapTransaction(
+          orderId,
+          Number(paymentAmount),
+          customer,
+          paymentMethod.toLowerCase()
+        );
+
+        const payment = await Payment.create({
+          order_id: orderId,
+          transaction_id: midtransRes.transaction_id || orderId,
+          method: paymentMethod.toLowerCase(),
+          method_type: 'midtrans_snap',
+          status: 'pending',
+          paymentType: 'Full',
+          amount: Number(paymentAmount),
+          totalAmount: Number(paymentAmount),
+          remainingAmount: Number(paymentAmount),
+          midtransRedirectUrl: midtransRes.redirect_url,
+          raw_response: midtransRes
+        });
+
+        await Order.updateOne(
+          { order_id: orderId },
+          {
+            $set: { paymentStatus: 'Pending', paymentMethod: 'QRIS' },
+            $addToSet: { payment_ids: payment._id }
+          }
+        );
+        midtransRes.paymentId = payment._id;
+      } else if (['btn', 'bsi', 'bjb', 'mandiri'].includes(paymentMethod.toLowerCase()) ||
          (paymentMethod.toLowerCase() === 'qris' && ['btn', 'bsi', 'bjb', 'mandiri'].some(b => validatedPaymentDetails?.method_type?.toLowerCase() === b))) {
         const paymentCode = generateBtnPartnerReferenceNo();
         const btnResponse = await btnQrisService.generateQR(paymentCode, Number(paymentAmount));
@@ -7889,10 +7924,8 @@ export const getPaymentStatus = async (req, res) => {
 
     // Case 1: Bukan Reservation → cari payment pending/settlement
     if (relatedOrder.orderType !== "Reservation") {
-      const payment = await Payment.findOne({
-        order_id: orderId,
-        status: { $in: ['pending', 'settlement'] }
-      });
+      const payment = await Payment.findOne({ order_id: orderId })
+        .sort({ createdAt: -1 });
 
       if (!payment) {
         return res.status(404).json({

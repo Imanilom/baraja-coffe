@@ -144,7 +144,9 @@ dari BTN pada environment deployment, lalu restart proses backend:
 
 - Mode RSA (default): `BTN_CALLBACK_PARTNER_ID` harus sama dengan Partner ID
   yang BTN kirim pada `X-PARTNER-ID`; `BTN_CALLBACK_PUBLIC_KEY` harus berisi
-  public key callback yang BTN berikan.
+  public key callback yang BTN berikan. Jika BTN secara eksplisit mengirim
+  `BTN_CALLBACK_OAUTH_CLIENT_ID` sebagai `X-PARTNER-ID`, nilai itu juga
+  diterima.
 - Mode HMAC: set `BTN_CALLBACK_SIGNATURE_MODE=HMAC` dan
   `BTN_CALLBACK_SECRET_KEY` dengan shared secret callback resmi BTN.
 - `BTN_CALLBACK_ENDPOINT` hanya perlu diisi bila path yang dipakai dalam
@@ -153,7 +155,9 @@ dari BTN pada environment deployment, lalu restart proses backend:
 Jangan gunakan `BTN_API_KEY` sebagai callback Partner ID, dan jangan
 menempatkan private key atau secret di HTML. Pastikan API publik menggunakan
 HTTPS dan URL callback di konfigurasi BTN menunjuk ke
-`/api/snap/v1/qr/qr-mpm-notify`.
+`/api/snap/v1/qr/qr-mpm-notify`. Backend juga menyediakan alias
+`/snap/v1/qr/qr-mpm-notify` bila portal BTN mendaftarkan path tanpa prefix
+`/api`; validasi signature tetap wajib pada kedua path.
 
 Setelah QR dibayar melalui kanal uji resmi BTN, status dapat diperiksa dengan
 `POST /api/btn-qris/query` menggunakan `partnerReferenceNo` sebagai `orderId`
@@ -172,6 +176,11 @@ dengan Partner ID serta metode signature yang didaftarkan di BTN.
 | `05` | `cancel` | `Failed`, order `Canceled` | Transaksi dibatalkan |
 | `06` | `cancel` | `Failed`, order `Canceled` | Transaksi gagal |
 | Selain kode di atas | `pending` | `Pending` | Belum dipetakan sebagai sukses/gagal terminal |
+
+Callback yang lolos autentikasi tetapi tidak memiliki record Payment/Order lokal
+akan dicatat dengan referensi/status yang diperlukan dan dibalas sukses agar
+transaksi uji BTN tidak terus di-retry. Signature tetap diwajibkan sebelum
+callback mencapai handler.
 
 ## Key dan ID yang digunakan
 
@@ -193,7 +202,7 @@ dengan Partner ID serta metode signature yang didaftarkan di BTN.
 
 | Environment | Jenis | Dipakai untuk |
 | --- | --- | --- |
-| `BTN_CALLBACK_PARTNER_ID` | Partner ID callback Baraja | Dicocokkan dengan header masuk `X-PARTNER-ID` BTN. Berbeda dari `BTN_API_KEY`; BTN perlu mendaftarkan nilai callback ini. |
+| `BTN_CALLBACK_PARTNER_ID` | Partner ID callback Baraja | Nilai utama yang dicocokkan dengan header masuk `X-PARTNER-ID` BTN. Berbeda dari `BTN_API_KEY`; BTN perlu mendaftarkan nilai callback ini. |
 | `BTN_CALLBACK_SIGNATURE_MODE` | Mode validasi signature (`RSA` atau `HMAC`) | Default `RSA`. |
 | `BTN_CALLBACK_PUBLIC_KEY` | Public key BTN | Wajib untuk mode `RSA`; memvalidasi `X-SIGNATURE` atas string-to-sign `POST:<endpoint>:<bodyHash>:<timestamp>`. |
 | `BTN_CALLBACK_SECRET_KEY` | Shared secret callback | Wajib untuk mode `HMAC`; memvalidasi signature HMAC-SHA512. Dalam mode ini header `Authorization: Bearer ...` juga menjadi bagian string-to-sign. |
@@ -201,13 +210,15 @@ dengan Partner ID serta metode signature yang didaftarkan di BTN.
 
 Middleware callback juga memvalidasi:
 
-- `X-EXTERNAL-ID`: wajib 14–32 karakter alfanumerik. Rentang ini mencakup
-  callback BTN yang teramati dengan ID 14 digit, sekaligus menerima ID 16
-  karakter yang umum dipakai integrasi SNAP.
-- `CHANNEL-ID`: wajib 5 digit.
-- `X-TIMESTAMP`: format harus `YYYY-MM-DDTHH:mm:ss+07:00` dan selisih waktu
-  maksimal 120 detik.
-- `X-PARTNER-ID`: harus sama persis dengan `BTN_CALLBACK_PARTNER_ID`.
+- `X-EXTERNAL-ID`: 1–36 karakter ASCII alfanumerik, underscore, atau hyphen.
+- `CHANNEL-ID`: 1–5 digit.
+- `X-TIMESTAMP`: format RFC 3339 dengan zona waktu, dan selisih waktu maksimal
+  300 detik.
+- `X-PARTNER-ID`: harus sama dengan `BTN_CALLBACK_PARTNER_ID` atau, bila BTN
+  memang mengirimkannya, `BTN_CALLBACK_OAUTH_CLIENT_ID`.
+- `X-SIGNATURE`: wajib dan selalu diverifikasi dengan public key/secret yang
+  dikonfigurasi. Jangan menonaktifkan verifikasi signature untuk mengatasi
+  kredensial yang belum tersedia.
 
 Untuk mode RSA, body hash adalah SHA-256 hex dari JSON body yang
 diserialisasi. String-to-sign yang diverifikasi:
@@ -229,7 +240,7 @@ Baraja untuk memanggil API BTN.
 
 | Environment | Jenis | Catatan |
 | --- | --- | --- |
-| `BTN_CALLBACK_OAUTH_CLIENT_ID` | Client ID OAuth callback | BTN mengirimkannya melalui Basic Auth. |
+| `BTN_CALLBACK_OAUTH_CLIENT_ID` | Client ID OAuth callback | BTN mengirimkannya melalui Basic Auth pada endpoint token. Pada callback, nilai ini juga diterima sebagai `X-PARTNER-ID` jika BTN mengirimkannya di header tersebut. |
 | `BTN_CALLBACK_OAUTH_CLIENT_SECRET` | Client secret OAuth callback | Minimal 32 karakter menurut middleware. Berbeda dari seluruh kredensial outbound BTN. |
 | `BTN_CALLBACK_OAUTH_TOKEN_SECRET` | Secret penandatangan JWT internal Baraja | Minimal 32 karakter; menandatangani access token internal dengan HS256. Jangan gunakan `JWT_SECRET`. |
 
@@ -301,7 +312,7 @@ Path BTN yang dipakai service:
 
 | Nama | Asal dan fungsi |
 | --- | --- |
-| `orderId` / `partnerReferenceNo` | Referensi order Baraja yang dikirim ke BTN; dipakai untuk menghubungkan pembayaran dan order. Bukan secret. |
+| `orderId` / `partnerReferenceNo` | Referensi order Baraja yang dikirim ke BTN; service mengirimkannya dalam huruf kapital untuk memenuhi format BTN. Bukan secret. |
 | `referenceNo` / `originalReferenceNo` | Referensi transaksi yang dikembalikan BTN dan dapat dipakai untuk query/cancel/refund sesuai request. Bukan secret. |
 | `partnerRefundNo` | Referensi refund yang dibuat oleh partner untuk request refund; harus menjadi identitas refund yang sesuai aturan BTN. Bukan secret. |
 | `X-EXTERNAL-ID` | ID unik per request SNAP, 16 karakter alfanumerik. Berbeda dari referensi order. |

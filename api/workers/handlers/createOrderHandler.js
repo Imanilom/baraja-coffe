@@ -442,7 +442,9 @@ async function createOrderWithSimpleTransaction({
       payments = [{
         paymentMethod: effectivePayment?.method || paymentMethodData,
         amount: effectivePayment?.amount || totals.grandTotal,
-        status: 'completed',
+        status: ['App', 'Web'].includes(source)
+          ? 'pending'
+          : mapPaymentStatus(effectivePayment?.status || 'completed'),
         processedBy: cashierId,
         processedAt: new Date()
       }];

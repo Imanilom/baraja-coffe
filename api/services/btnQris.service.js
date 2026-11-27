@@ -104,7 +104,7 @@ class BtnQrisService {
     const externalId = this.generateExternalId();
 
     const data = {
-      partnerReferenceNo: partnerReferenceNo.substring(0, 40), // max 40 chars
+      partnerReferenceNo: String(partnerReferenceNo).toUpperCase().substring(0, 40), // max 40 chars
       amount: {
         value: parseFloat(amount).toFixed(2), // e.g. "10000.00"
         currency: "IDR"
@@ -146,7 +146,7 @@ class BtnQrisService {
     const externalId = this.generateExternalId();
 
     const data = {
-      originalPartnerReferenceNo: originalPartnerReferenceNo.substring(0, 64),
+      originalPartnerReferenceNo: String(originalPartnerReferenceNo).toUpperCase().substring(0, 64),
       serviceCode: "47", // 47 for QR MPM Generate
       merchantId: process.env.BTN_MERCHANT_ID || '000000000000000',
       additionalInfo: {}

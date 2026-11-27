@@ -56,9 +56,12 @@ export const validateAndNormalizePaymentDetails = (paymentDetails, isSplitPaymen
     console.log('Processing single payment object');
     
     // Normalisasi method
-    const normalizedMethod = paymentDetails.method ? 
-      paymentDetails.method.charAt(0).toUpperCase() + paymentDetails.method.slice(1).toLowerCase() : 
-      'Cash';
+    const normalizedMethod = paymentDetails.method
+      ? paymentDetails.method.toLowerCase() === 'qris'
+        ? 'QRIS'
+        : paymentDetails.method.charAt(0).toUpperCase() +
+          paymentDetails.method.slice(1).toLowerCase()
+      : 'Cash';
     
     // Tentukan status berdasarkan source
     let status = paymentDetails.status;
@@ -72,10 +75,10 @@ export const validateAndNormalizePaymentDetails = (paymentDetails, isSplitPaymen
     
     // Return normalized object
     return {
+      ...paymentDetails,
       method: normalizedMethod,
       amount: Number(paymentDetails.amount) || 0,
-      status: status,
-      ...paymentDetails
+      status
     };
   }
 
