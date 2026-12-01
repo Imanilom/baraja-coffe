@@ -6,7 +6,6 @@ import MenuStock from '../models/modul_menu/MenuStock.model.js';
 import Table from '../models/Table.model.js';
 import Area from '../models/Area.model.js';
 import Reservation from '../models/Reservation.model.js';
-import { triggerImmediatePrint } from '../helpers/broadcast.helper.js';
 import mongoose from 'mongoose';
 
 // Helper function untuk mendapatkan waktu WIB sekarang
@@ -242,60 +241,77 @@ const releaseTableForCanceledOrder = async (order, session = null, retryCount = 
 };
 
 /**
- * ✅ Auto-complete OnProcess orders yang sudah ganti tanggal
+ * Auto-complete paid OnProcess and Waiting orders before the WIB cutoff.
  */
-const autoCompleteExpiredOnProcessOrders = async () => {
+const autoCompleteExpiredOnProcessOrders = async (customCutoffWIB = null) => {
     try {
         const now = getWIBNow();
-        // ✅ FIXED: Gunakan UTC methods karena getWIBNow() menghasilkan Date yang di-shift +7 jam.
-        // getFullYear/getMonth/getDate akan menerapkan offset lokal lagi (double offset pada server WIB).
-        // Dengan getUTCFullYear/getUTCMonth/getUTCDate kita ambil komponen WIB yang benar dari shifted Date.
-        const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0));
+        const cutoffTime = customCutoffWIB || new Date(
+            Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0)
+        );
+        const eligibleStatuses = ['OnProcess', 'Waiting'];
 
-        log.info(`Checking for OnProcess orders from previous dates`);
+        log.info(`Checking for paid OnProcess/Waiting orders before ${cutoffTime.toISOString()}...`);
 
-        const paidOrderIds = await Payment.distinct('order_id', {
-            status: { $in: ['settlement', 'paid', 'capture', 'success'] }
-        });
+        const candidateOrders = await Order.find({
+            status: { $in: eligibleStatuses },
+            createdAtWIB: { $lt: cutoffTime },
+            openBillStatus: { $ne: 'active' }
+        })
+            .select('_id order_id status paymentStatus splitPaymentStatus')
+            .lean();
 
-        // Cari semua order dengan status OnProcess yang dibuat hari sebelumnya
-        // ✅ EXCLUDE orders dengan openBillStatus: "active" - tidak boleh di-auto-complete
-        // ✅ ONLY INCLUDE yang sudah dibayar
-        const expiredOnProcessOrders = await Order.find({
-            status: 'OnProcess',
-            createdAtWIB: { $lt: today },
-            openBillStatus: { $ne: 'active' }, // Skip open bill yang masih aktif
-            $or: [
-                { splitPaymentStatus: { $in: ['completed', 'overpaid'] } },
-                { order_id: { $in: paidOrderIds } }
-            ]
-        }).lean();
-
-        if (expiredOnProcessOrders.length === 0) {
-            log.success(`No expired OnProcess orders found`);
+        if (candidateOrders.length === 0) {
+            log.success('No expired OnProcess/Waiting orders found');
             return { completedCount: 0, totalFound: 0 };
         }
 
-        log.info(`Found ${expiredOnProcessOrders.length} OnProcess orders from previous dates`);
+        const candidateOrderIds = candidateOrders.map((order) => order.order_id).filter(Boolean);
+        const paidOrderIds = candidateOrderIds.length
+            ? await Payment.distinct('order_id', {
+                order_id: { $in: candidateOrderIds },
+                status: { $in: ['settlement', 'paid', 'capture', 'success'] }
+            })
+            : [];
+        const paidOrderIdSet = new Set(paidOrderIds);
+        const paidStatuses = new Set(['settlement', 'paid', 'capture', 'success']);
+        const paidSplitStatuses = new Set(['completed', 'overpaid']);
+        const ordersToComplete = candidateOrders.filter((order) => (
+            paidOrderIdSet.has(order.order_id) ||
+            paidStatuses.has(String(order.paymentStatus || '').toLowerCase()) ||
+            paidSplitStatuses.has(String(order.splitPaymentStatus || '').toLowerCase())
+        ));
 
-        // Batch update untuk performance
-        const orderIds = expiredOnProcessOrders.map(order => order._id);
+        if (ordersToComplete.length === 0) {
+            log.info(`Found ${candidateOrders.length} candidates, but none are paid yet.`);
+            return { completedCount: 0, totalFound: candidateOrders.length };
+        }
+
+        const completedAt = getWIBNow();
+        const orderIds = ordersToComplete.map((order) => order._id);
 
         const result = await Order.updateMany(
-            { _id: { $in: orderIds } },
+            {
+                _id: { $in: orderIds },
+                status: { $in: eligibleStatuses },
+                createdAtWIB: { $lt: cutoffTime },
+                openBillStatus: { $ne: 'active' }
+            },
             {
                 $set: {
                     status: 'Completed',
-                    updatedAtWIB: getWIBNow(),
+                    updatedAtWIB: completedAt,
                     cancellationReason: null,
-                    autoCompletedAt: getWIBNow(),
-                    autoCompletedReason: 'Auto-completed expired OnProcess order'
+                    autoCompletedAt: completedAt,
+                    autoCompletedReason: 'Auto-completed paid OnProcess/Waiting order'
                 }
             }
         );
 
-        log.success(`Completed ${result.modifiedCount} expired OnProcess orders`);
-        return { completedCount: result.modifiedCount, totalFound: expiredOnProcessOrders.length };
+        if (global.io) global.io.emit('refresh_workstation_data');
+
+        log.success(`Completed ${result.modifiedCount} paid OnProcess/Waiting orders`);
+        return { completedCount: result.modifiedCount, totalFound: ordersToComplete.length };
 
     } catch (error) {
         log.error('Error in autoCompleteExpiredOnProcessOrders:', error.message);
@@ -346,13 +362,61 @@ const autoCompleteWorkstationOrders = async () => {
             }
         );
 
+        const eligibleOrders = pendingWorkstationOrders.filter((order) => (
+            ['OnProcess', 'Waiting'].includes(order.status) &&
+            order.openBillStatus !== 'active' &&
+            order.order_id
+        ));
+        const paidWorkstationOrderIds = eligibleOrders.length
+            ? await Payment.distinct('order_id', {
+                order_id: { $in: eligibleOrders.map((order) => order.order_id) },
+                status: { $in: ['settlement', 'paid', 'capture', 'success'] }
+            })
+            : [];
+        const paidWorkstationOrderIdSet = new Set(paidWorkstationOrderIds);
+        const readyToCompleteIds = eligibleOrders
+            .filter((order) => (
+                paidWorkstationOrderIdSet.has(order.order_id) ||
+                ['settlement', 'paid', 'capture', 'success']
+                    .includes(String(order.paymentStatus || '').toLowerCase()) ||
+                ['completed', 'overpaid']
+                    .includes(String(order.splitPaymentStatus || '').toLowerCase())
+            ))
+            .map((order) => order._id);
+
+        let completedOrdersCount = 0;
+        if (readyToCompleteIds.length > 0) {
+            const completedAt = getWIBNow();
+            const completedOrders = await Order.updateMany(
+                {
+                    _id: { $in: readyToCompleteIds },
+                    status: { $in: ['OnProcess', 'Waiting'] },
+                    openBillStatus: { $ne: 'active' }
+                },
+                {
+                    $set: {
+                        status: 'Completed',
+                        updatedAtWIB: completedAt,
+                        autoCompletedAt: completedAt,
+                        autoCompletedReason: 'Auto-completed after 2h workstation timeout (paid)'
+                    }
+                }
+            );
+            completedOrdersCount = completedOrders.modifiedCount;
+            log.success(`Auto-completed ${completedOrdersCount} paid orders after workstation 2h timeout`);
+        }
+
         // Emit refresh event if io is available in global
         if (global.io) {
             global.io.emit('refresh_workstation_data');
         }
 
         log.success(`Auto-completed workstation items in ${result.modifiedCount} orders`);
-        return { completedCount: result.modifiedCount, totalFound: pendingWorkstationOrders.length };
+        return {
+            completedCount: result.modifiedCount,
+            ordersCompletedCount: completedOrdersCount,
+            totalFound: pendingWorkstationOrders.length
+        };
 
     } catch (error) {
         log.error('Error in autoCompleteWorkstationOrders:', error.message);
@@ -499,6 +563,7 @@ const autoActivateReservedOrders = async () => {
 
                         // Trigger immediate print
                         try {
+                            const { triggerImmediatePrint } = await import('../helpers/broadcast.helper.js');
                             await triggerImmediatePrint({
                                 orderId: order.order_id,
                                 tableNumber: order.tableNumber,
@@ -806,14 +871,24 @@ export const setupPaymentExpiryMonitor = () => {
     });
     log.success('Payment expiry monitor started - Running every 5 minutes');
 
-    // Auto-complete OnProcess orders - setiap hari jam 01:00 WIB
-    cron.schedule('0 1 * * *', async () => {
-        log.info(`[${getWIBNow().toISOString()}] Running auto-complete for expired OnProcess orders...`);
+    // Auto-complete paid orders that were created before today's WIB date boundary.
+    cron.schedule('0 0 * * *', async () => {
+        log.info(`[${getWIBNow().toISOString()}] Running midnight auto-complete for paid orders...`);
         await autoCompleteExpiredOnProcessOrders();
     }, {
         timezone: 'Asia/Jakarta'
     });
-    log.success('OnProcess auto-complete monitor started - Running daily at 01:00 WIB');
+    log.success('Paid order midnight auto-complete monitor started - Running daily at 00:00 WIB');
+
+    // Catch paid orders from the late-night shift after the outlet closes.
+    cron.schedule('30 3 * * *', async () => {
+        const nowWIB = getWIBNow();
+        log.info(`[${nowWIB.toISOString()}] Running after-close auto-complete for paid orders...`);
+        await autoCompleteExpiredOnProcessOrders(nowWIB);
+    }, {
+        timezone: 'Asia/Jakarta'
+    });
+    log.success('Paid order after-close auto-complete monitor started - Running daily at 03:30 WIB');
 
     // Auto-complete Workstation items - setiap jam (menit ke 0)
     cron.schedule('0 * * * *', async () => {
@@ -852,9 +927,9 @@ export const triggerPaymentExpiryCheck = async () => {
     return { success: true, message: 'Payment expiry check completed', result };
 };
 
-export const triggerOnProcessAutoComplete = async () => {
+export const triggerOnProcessAutoComplete = async (cutoffWIB = null) => {
     log.info('🔄 Manual trigger: OnProcess auto-complete');
-    const result = await autoCompleteExpiredOnProcessOrders();
+    const result = await autoCompleteExpiredOnProcessOrders(cutoffWIB);
     return {
         success: true,
         message: 'OnProcess auto-complete check completed',
