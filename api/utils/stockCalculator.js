@@ -7,14 +7,17 @@ import Warehouse from '../models/modul_market/Warehouse.model.js';
 import Product from '../models/modul_market/Product.model.js';
 import { MenuItem } from '../models/MenuItem.model.js';
 import { recipeQuantityToStockQuantity, stockQuantityToRecipeQuantity } from './recipeUnitConversion.js';
+import { expandRecipeIngredients } from './recipeMixIngredients.js';
 
-async function getIngredientProduct(ingredient) {
+async function getIngredientProduct(ingredient, session) {
   const product = ingredient?.productId;
   if (product?.recipeConversionFactor !== undefined) return product;
   if (!product) return null;
-  return Product.findById(product)
+  let query = Product.findById(product)
     .select('recipeUnit recipeConversionFactor')
     .lean();
+  if (session) query = query.session(session);
+  return query;
 }
 
 /**
@@ -84,9 +87,10 @@ export async function calculateMenuItemStockForWarehouse(menuItemId, warehouseId
     let maxPossiblePortions = Infinity;
 
     // Only main ingredients determine whether the menu can be prepared.
-    const mainIngredients = recipe.baseIngredients.filter(
-      (ingredient) => ingredient.isDefault
-    );
+    const mainIngredients = await expandRecipeIngredients(recipe, {
+      session,
+      defaultOnly: true
+    });
     for (const ingredient of mainIngredients) {
       // Get product stock from specific warehouse
       const productStock = await ProductStock.findOne({
@@ -151,18 +155,20 @@ export async function calculateMenuItemStockForWarehouse(menuItemId, warehouseId
 /**
  * Calculate max portions for specific ingredients in specific warehouse
  */
-export const calculateMaxPortionsForWarehouse = async (ingredients, warehouseId) => {
+export const calculateMaxPortionsForWarehouse = async (ingredients, warehouseId, session) => {
   try {
     let maxPortion = Infinity;
 
     for (const ing of ingredients) {
-      const stockDoc = await ProductStock.findOne({
+      let stockQuery = ProductStock.findOne({
         productId: ing.productId,
         warehouse: warehouseId
       });
+      if (session) stockQuery = stockQuery.session(session);
+      const stockDoc = await stockQuery;
 
       const availableQty = stockDoc?.currentStock || 0;
-      const product = await getIngredientProduct(ing);
+      const product = await getIngredientProduct(ing, session);
       const requiredPerPortion = recipeQuantityToStockQuantity(
         ing.quantity || 1,
         product,
@@ -181,6 +187,11 @@ export const calculateMaxPortionsForWarehouse = async (ingredients, warehouseId)
     console.error('Error in calculateMaxPortionsForWarehouse:', error);
     return 0;
   }
+};
+
+export const calculateRecipeMaxPortionsForWarehouse = async (recipe, warehouseId, session) => {
+  const ingredients = await expandRecipeIngredients(recipe, { session, defaultOnly: true });
+  return calculateMaxPortionsForWarehouse(ingredients, warehouseId, session);
 };
 
 /**
@@ -265,6 +276,7 @@ export async function getDetailedMenuItemStockPerWarehouse(menuItemId) {
     if (!recipe) {
       return { availableStock: 0, warehouses: [] };
     }
+    const expandedIngredients = await expandRecipeIngredients(recipe);
 
     // Get workstation and relevant warehouses
     const workstation = menuItem.workstation;
@@ -279,7 +291,7 @@ export async function getDetailedMenuItemStockPerWarehouse(menuItemId) {
       const mainIngredientPortions = [];
 
       // Calculate stock for each ingredient in this warehouse
-      for (const ingredient of recipe.baseIngredients) {
+      for (const ingredient of expandedIngredients) {
         const productStock = await ProductStock.findOne({
           productId: ingredient.productId,
           warehouse: warehouseId
@@ -301,8 +313,9 @@ export async function getDetailedMenuItemStockPerWarehouse(menuItemId) {
         
         ingredientDetails.push({
           productId: ingredient.productId,
-          productName: ingredient.productName,
+          productName: ingredient.productName || ingredient.productId?.name,
           isDefault: Boolean(ingredient.isDefault),
+          mixNames: ingredient.sourceMixNames || [],
           requiredQuantity: requiredQty,
           available: stockQty,
           maxPortions: Math.floor(recipeAvailableQty / requiredQty),

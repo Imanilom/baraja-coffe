@@ -390,18 +390,20 @@ export default function MenuTable({
                                                     {hasRecipe(item._id || item.id) ? (
                                                         <Link
                                                             to={`/admin/menu-receipt/${item.id}`}
-                                                            className="p-2 rounded-lg bg-green-50 text-green-700 hover:bg-green-100 border border-green-100 transition-colors"
-                                                            title="Lihat Resep"
+                                                            className="inline-flex items-center gap-1.5 rounded-lg border border-green-100 bg-green-50 px-2.5 py-2 text-xs font-semibold text-green-700 transition-colors hover:bg-green-100"
+                                                            title={`Edit resep ${item.name}`}
                                                         >
                                                             <FaReceipt size={14} />
+                                                            <span>Resep</span>
                                                         </Link>
                                                     ) : (
                                                         <Link
                                                             to={`/admin/menu-receipt/${item.id}`}
-                                                            className="p-2 rounded-lg bg-orange-50 text-orange-500 hover:bg-orange-100 border border-orange-100 transition-colors"
-                                                            title="Buat Resep"
+                                                            className="inline-flex items-center gap-1.5 rounded-lg border border-orange-100 bg-orange-50 px-2.5 py-2 text-xs font-semibold text-orange-600 transition-colors hover:bg-orange-100"
+                                                            title={`Buat resep untuk ${item.name}`}
                                                         >
                                                             <FaReceipt size={14} />
+                                                            <span>Buat resep</span>
                                                         </Link>
                                                     )}
 

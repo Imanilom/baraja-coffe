@@ -8,6 +8,9 @@ import {
 } from '../controllers/Recipe.controller.js';
 import { verifyToken } from '../utils/verifyUser.js';
 import { getSalesIngredientReconciliation } from '../controllers/salesStockReconciliation.controller.js';
+import {
+    createRecipeMix, deleteRecipeMix, getRecipeMixes, updateRecipeMix
+} from '../controllers/RecipeMix.controller.js';
 const router = express.Router();
 const inventoryAccess = verifyToken(['superadmin', 'admin', 'inventory', 'accounting']);
 
@@ -33,6 +36,10 @@ router.get('/recipes/:id', getRecipeById);
 router.put('/recipes/:id', inventoryAccess, updateRecipe);
 router.delete('/recipes/:id', inventoryAccess, deleteRecipe);
 router.get('/recipes/menu/:menuId', getRecipeByMenuId);
+router.get('/recipe-mixes', inventoryAccess, getRecipeMixes);
+router.post('/recipe-mixes', inventoryAccess, createRecipeMix);
+router.put('/recipe-mixes/:id', inventoryAccess, updateRecipeMix);
+router.delete('/recipe-mixes/:id', inventoryAccess, deleteRecipeMix);
 
 router.get('/recipes/by-product/:productId', getRecipesByProduct);
 router.get('/recipes/by-product-name', getRecipesByProductName);

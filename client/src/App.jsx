@@ -29,6 +29,7 @@ const CategoryIndex = lazy(() => import("./pages/menu/category/index"));
 const AssignMenuItemToCategory = lazy(() => import("./pages/menu/category/assignmenu"));
 const DeviceMenuManager = lazy(() => import("./pages/menuondevice"));
 const ReceiptMenu = lazy(() => import("./pages/menu/receipt"));
+const RecipeMixes = lazy(() => import("./pages/menu/receipt/mixes"));
 
 // Storage & Inventory
 const Storagemanagement = lazy(() => import("./pages/storage/index"));
@@ -206,6 +207,7 @@ export default function App() {
                   <Route path="restaurant-analytics" element={<AnalyticsDashboard />} />
                   <Route path="example" element={<Example />} />
                   <Route path="menu-receipt/:id" element={<ReceiptMenu />} />
+                  <Route path="menu-recipe-mixes" element={<RecipeMixes />} />
                   <Route path="menu" element={<Menumanagement />} />
                   <Route path="menu-create" element={<Menucreate />} />
                   <Route path="menu-update/:id" element={<MenuUpdate />} />

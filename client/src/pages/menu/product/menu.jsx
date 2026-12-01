@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from "react";
-import { FaPlus, FaTags, FaDownload, FaUpload } from 'react-icons/fa';
+import { FaPlus, FaTags, FaDownload, FaUpload, FaFlask } from 'react-icons/fa';
 import axios from '@/lib/axios';
 import { Link, useSearchParams } from "react-router-dom";
 import MessageAlert from "../../../components/MessageAlert";
@@ -370,6 +370,12 @@ const Menu = () => {
                     <p className="text-sm font-medium text-slate-500 mt-1">Kelola informasi produk dan harga</p>
                 </div>
                 <div className="flex items-center gap-3">
+                    <Link
+                        to="/admin/menu-recipe-mixes"
+                        className="bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-50 px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center gap-2 text-sm font-semibold"
+                    >
+                        <FaFlask /> Bumbu Campuran
+                    </Link>
                     <button
                         onClick={() => importFileRef.current.click()}
                         className="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-5 py-2.5 rounded-xl shadow-sm hover:shadow-md transition-all flex items-center gap-2 text-sm font-semibold"

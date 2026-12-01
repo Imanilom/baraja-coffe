@@ -5,6 +5,14 @@ import axios from '@/lib/axios';
 import Select from 'react-select';
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+const getProductCategory = (product) => {
+    if (typeof product.category === "string") return product.category;
+    if (Array.isArray(product.category)) {
+        return product.category.map((category) => category?.name || category).filter(Boolean).join(", ");
+    }
+    return product.category?.name || "";
+};
+
 const ReceiptMenu = () => {
     const customSelectStyles = {
         control: (provided, state) => ({
@@ -46,6 +54,7 @@ const ReceiptMenu = () => {
     // States
     const [menuName, setMenuName] = useState("");
     const [productList, setProductList] = useState([]);
+    const [recipeMixes, setRecipeMixes] = useState([]);
     const [ingredientSearch, setIngredientSearch] = useState("");
     const [ingredientCategory, setIngredientCategory] = useState("");
     const [loading, setLoading] = useState(true);
@@ -64,6 +73,7 @@ const ReceiptMenu = () => {
     const [subIngredients, setSubIngredients] = useState([
         { productId: "", productName: "", productSku: "", quantity: "", unit: "", isDefault: false }
     ]);
+    const [mixIngredients, setMixIngredients] = useState([]);
     const [toppingOptions, setToppingOptions] = useState([]);
     const [addonOptions, setAddonOptions] = useState([]);
 
@@ -81,10 +91,11 @@ const ReceiptMenu = () => {
                 setError(null);
 
                 // Fetch semua data secara parallel
-                const [menuRes, productsRes, recipesRes] = await Promise.all([
+                const [menuRes, productsRes, recipesRes, mixesRes] = await Promise.all([
                     axios.get(`/api/menu/menu-items/${id}`),
                     axios.get("/api/marketlist/products"),
-                    axios.get(`/api/product/recipes`)
+                    axios.get(`/api/product/recipes`),
+                    axios.get("/api/product/recipe-mixes")
                 ]);
 
                 // Process menu data
@@ -94,6 +105,7 @@ const ReceiptMenu = () => {
 
                 // Process products
                 setProductList(productsRes.data.data || []);
+                setRecipeMixes(mixesRes.data?.data || []);
 
                 // Process existing recipe
                 const allRecipes = recipesRes.data?.data || [];
@@ -116,6 +128,13 @@ const ReceiptMenu = () => {
 
                     setToppingOptions(existingRecipe.toppingOptions || []);
                     setAddonOptions(existingRecipe.addonOptions || []);
+                    setMixIngredients((existingRecipe.mixIngredients || []).map((ingredient) => ({
+                        mixId: ingredient.mixId?._id || ingredient.mixId || "",
+                        mixName: ingredient.mixName || ingredient.mixId?.name || "",
+                        quantity: ingredient.quantity ?? "",
+                        unit: ingredient.unit || ingredient.mixId?.outputUnit || "",
+                        isDefault: ingredient.isDefault !== false
+                    })));
                 } else {
                     // Initialize form untuk menu baru
                     initializeRecipeForm(menuData);
@@ -163,14 +182,6 @@ const ReceiptMenu = () => {
         }
     };
 
-    const getProductCategory = (product) => {
-        if (typeof product.category === "string") return product.category;
-        if (Array.isArray(product.category)) {
-            return product.category.map((category) => category?.name || category).filter(Boolean).join(", ");
-        }
-        return product.category?.name || "";
-    };
-
     const ingredientCategoryOptions = useMemo(() => {
         const categories = new Set();
         productList.forEach((product) => {
@@ -180,26 +191,65 @@ const ReceiptMenu = () => {
         return ["", ...Array.from(categories).sort((a, b) => a.localeCompare(b, "id"))];
     }, [productList]);
 
+    const allProductOptions = useMemo(() => productList.map((product) => ({
+        value: product._id,
+        label: product.name,
+        name: product.name,
+        sku: product.sku || "",
+        unit: product.recipeUnit || product.unit || "",
+        category: getProductCategory(product)
+    })), [productList]);
+
     const productOptions = useMemo(() => {
         const search = ingredientSearch.trim().toLowerCase();
-        return productList
-            .filter((product) => {
-                const category = getProductCategory(product).toLowerCase();
-                const matchCategory = !ingredientCategory ||
-                    category.split(",").map((value) => value.trim()).includes(ingredientCategory.toLowerCase());
-                const matchSearch = !search ||
-                    product.name?.toLowerCase().includes(search) ||
-                    product.sku?.toLowerCase().includes(search);
-                return matchCategory && matchSearch;
-            })
-            .map((product) => ({
-                value: product.name,
-                label: `${product.name}${product.sku ? ` (${product.sku})` : ""}`,
-                _id: product._id,
-                sku: product.sku,
-                unit: product.unit
-            }));
-    }, [productList, ingredientSearch, ingredientCategory]);
+        return allProductOptions.filter((product) => {
+            const category = product.category.toLowerCase();
+            const matchCategory = !ingredientCategory ||
+                category.split(",").map((value) => value.trim()).includes(ingredientCategory.toLowerCase());
+            const matchSearch = !search ||
+                [product.name, product.sku, product.category, product.unit]
+                    .some((value) => value.toLowerCase().includes(search));
+            return matchCategory && matchSearch;
+        });
+    }, [allProductOptions, ingredientSearch, ingredientCategory]);
+
+    const recipeMixOptions = useMemo(() => recipeMixes
+        .filter((mix) => !mix.isDraft && Number(mix.outputQuantity) > 0 && mix.outputUnit)
+        .map((mix) => ({
+            value: mix._id,
+            label: `${mix.name} · ${mix.outputQuantity} ${mix.outputUnit}`,
+            name: mix.name,
+            outputUnit: mix.outputUnit,
+            outputQuantity: mix.outputQuantity
+        })), [recipeMixes]);
+
+    const getSelectedProductOption = (ingredient) => {
+        const productId = ingredient.productId?._id || ingredient.productId;
+        return allProductOptions.find((option) => String(option.value) === String(productId)) ||
+            allProductOptions.find((option) => option.name === ingredient.productName) ||
+            null;
+    };
+
+    const filterIngredientOption = (candidate, inputValue) => {
+        const search = inputValue.trim().toLowerCase();
+        const product = candidate.data;
+        return !search || [product.name, product.sku, product.category, product.unit]
+            .some((value) => value.toLowerCase().includes(search));
+    };
+
+    const formatIngredientOption = (product, { context }) => (
+        <div className="flex min-w-0 items-center justify-between gap-3">
+            <div className="min-w-0">
+                <span className="block truncate font-medium">{product.name}</span>
+                {context === "menu" && (
+                    <span className="block truncate text-xs text-gray-500">
+                        {[product.sku, product.category].filter(Boolean).join(" · ") || "Tanpa SKU/kategori"}
+                    </span>
+                )}
+            </div>
+            <span className="shrink-0 text-xs text-gray-500">{product.unit || "Satuan -"}</span>
+        </div>
+    );
 
     const handleChange = (setter, data, index, field, value) => {
         const updated = [...data];
@@ -216,13 +266,32 @@ const ReceiptMenu = () => {
     const validateForm = () => {
         const newErrors = {};
 
-        // Validasi main ingredients
-        mainIngredients.forEach((item, idx) => {
-            if (!item.productName) {
+        const activeMainIngredients = mainIngredients.filter((item) =>
+            item.productId || item.productName || item.quantity || item.unit
+        );
+        const activeMixIngredients = mixIngredients.filter((item) =>
+            item.mixId || item.quantity || item.unit
+        );
+
+        if (!activeMainIngredients.length && !activeMixIngredients.length) {
+            newErrors._form = "Pilih minimal satu bahan utama atau bumbu campuran.";
+        }
+
+        activeMainIngredients.forEach((item) => {
+            const idx = mainIngredients.indexOf(item);
+            if (!item.productId) {
                 newErrors[`main_${idx}_productName`] = "Pilih bahan baku";
             }
             if (!item.quantity || Number(item.quantity) <= 0) {
                 newErrors[`main_${idx}_quantity`] = "Masukkan jumlah yang valid";
+            }
+        });
+
+        activeMixIngredients.forEach((item) => {
+            const idx = mixIngredients.indexOf(item);
+            if (!item.mixId) newErrors[`mix_${idx}_mixId`] = "Pilih bumbu campuran";
+            if (!item.quantity || Number(item.quantity) <= 0) {
+                newErrors[`mix_${idx}_quantity`] = "Masukkan jumlah pemakaian";
             }
         });
 
@@ -269,6 +338,15 @@ const ReceiptMenu = () => {
                         unit: item.unit,
                         isDefault: item.isDefault || false
                     })),
+                mixIngredients: mixIngredients
+                    .filter(item => item.mixId && item.quantity && item.unit)
+                    .map(item => ({
+                        mixId: item.mixId,
+                        mixName: item.mixName,
+                        quantity: Number(item.quantity),
+                        unit: item.unit,
+                        isDefault: item.isDefault !== false
+                    })),
                 toppingOptions: toppingOptions
                     .filter(topping => topping.toppingName && topping.ingredients.length > 0)
                     .map(topping => ({
@@ -303,8 +381,8 @@ const ReceiptMenu = () => {
             };
 
             // Validate payload
-            if (payload.baseIngredients.length === 0) {
-                setError("Minimal harus ada 1 bahan utama yang lengkap");
+            if (payload.baseIngredients.length === 0 && payload.mixIngredients.length === 0) {
+                setError("Minimal harus ada 1 bahan utama atau bumbu campuran yang lengkap");
                 setIsSubmitting(false);
                 return;
             }
@@ -414,11 +492,16 @@ const ReceiptMenu = () => {
                 )}
 
                 <form onSubmit={handleSubmit} className="my-[13px] shadow-lg space-y-10 p-6 bg-gray-50 rounded">
+                    {errors._form && (
+                        <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                            {errors._form}
+                        </p>
+                    )}
                     <div className="rounded-lg border border-gray-200 bg-white p-4">
                         <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                             <div>
                                 <h2 className="text-sm font-semibold text-gray-800">Cari Bahan Baku Resep</h2>
-                                <p className="text-xs text-gray-500">Filter kategori dan pencarian diterapkan untuk semua pemilih bahan wajib, tambahan, topping, dan addon.</p>
+                                <p className="text-xs text-gray-500">Cari nama, SKU, kategori, atau satuan. Hasilnya berlaku untuk semua pilihan bahan.</p>
                             </div>
                             <button
                                 type="button"
@@ -439,7 +522,7 @@ const ReceiptMenu = () => {
                                     type="search"
                                     value={ingredientSearch}
                                     onChange={(event) => setIngredientSearch(event.target.value)}
-                                    placeholder="Cari nama atau SKU bahan baku..."
+                                    placeholder="Cari nama, SKU, kategori, atau satuan..."
                                     className="w-full rounded border border-gray-300 py-2 pl-9 pr-3 text-sm focus:border-green-800 focus:outline-none"
                                 />
                             </div>
@@ -464,20 +547,20 @@ const ReceiptMenu = () => {
                     <div className="mb-6">
                         <h2 className="text-lg font-semibold mb-4">Bahan Wajib</h2>
                         {mainIngredients.map((item, index) => (
-                            <div key={index} className="grid grid-cols-5 gap-4 mb-3 items-start">
+                            <div key={index} className="grid grid-cols-1 gap-3 mb-3 items-start sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(5rem,0.8fr)_minmax(6rem,0.8fr)_minmax(5rem,0.7fr)_auto]">
                                 {/* Select Bahan */}
                                 <div>
                                     <Select
                                         className="text-sm"
                                         classNamePrefix="react-select"
                                         options={productOptions}
-                                        value={productOptions.find(opt => opt.value === item.productName) || null}
+                                        value={getSelectedProductOption(item)}
                                         onChange={(selected) => {
                                             const updated = [...mainIngredients];
                                             updated[index] = {
                                                 ...updated[index],
-                                                productId: selected?._id || "",
-                                                productName: selected?.value || "",
+                                                productId: selected?.value || "",
+                                                productName: selected?.name || "",
                                                 productSku: selected?.sku || "",
                                                 unit: selected?.unit || "",
                                             };
@@ -490,6 +573,8 @@ const ReceiptMenu = () => {
                                             }
                                         }}
                                         styles={customSelectStyles}
+                                        filterOption={filterIngredientOption}
+                                        formatOptionLabel={formatIngredientOption}
                                         placeholder="Pilih Bahan Baku"
                                         isClearable
                                         isDisabled={isSubmitting}
@@ -579,27 +664,138 @@ const ReceiptMenu = () => {
                         </button>
                     </div>
 
+                    <section className="rounded-lg border border-emerald-100 bg-white p-4">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h2 className="text-lg font-semibold text-slate-800">Bumbu campuran</h2>
+                                <p className="text-xs text-slate-500">
+                                    Pilih subresep yang sudah lengkap, lalu masukkan jumlah yang dipakai untuk satu menu.
+                                </p>
+                            </div>
+                            <Link
+                                to="/admin/menu-recipe-mixes"
+                                className="text-xs font-semibold text-[#005429] hover:underline"
+                            >
+                                Kelola bumbu campuran
+                            </Link>
+                        </div>
+
+                        {mixIngredients.map((ingredient, index) => {
+                            const selectedMix = recipeMixOptions.find((option) =>
+                                String(option.value) === String(ingredient.mixId)
+                            ) || null;
+                            return (
+                                <div key={`${ingredient.mixId || "new"}-${index}`} className="mb-3 grid gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_8rem_6rem_auto]">
+                                    <div>
+                                        <Select
+                                            options={recipeMixOptions}
+                                            value={selectedMix}
+                                            onChange={(selected) => {
+                                                setMixIngredients((current) => current.map((item, itemIndex) =>
+                                                    itemIndex === index
+                                                        ? {
+                                                            ...item,
+                                                            mixId: selected?.value || "",
+                                                            mixName: selected?.name || "",
+                                                            unit: selected?.outputUnit || ""
+                                                        }
+                                                        : item
+                                                ));
+                                                setErrors((current) => {
+                                                    const next = { ...current };
+                                                    delete next[`mix_${index}_mixId`];
+                                                    return next;
+                                                });
+                                            }}
+                                            styles={customSelectStyles}
+                                            placeholder="Cari bumbu siap pakai..."
+                                            isClearable
+                                            isDisabled={isSubmitting}
+                                        />
+                                        {errors[`mix_${index}_mixId`] && (
+                                            <p className="mt-1 text-xs text-red-600">{errors[`mix_${index}_mixId`]}</p>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.001"
+                                            value={ingredient.quantity}
+                                            onChange={(event) => {
+                                                handleChange(setMixIngredients, mixIngredients, index, "quantity", event.target.value);
+                                                if (event.target.value) {
+                                                    setErrors((current) => {
+                                                        const next = { ...current };
+                                                        delete next[`mix_${index}_quantity`];
+                                                        return next;
+                                                    });
+                                                }
+                                            }}
+                                            placeholder="Jumlah"
+                                            className="w-full rounded border border-gray-300 p-2 text-sm"
+                                            disabled={isSubmitting}
+                                        />
+                                        {errors[`mix_${index}_quantity`] && (
+                                            <p className="mt-1 text-xs text-red-600">{errors[`mix_${index}_quantity`]}</p>
+                                        )}
+                                    </div>
+                                    <div className="flex items-center rounded border border-gray-200 bg-white px-3 text-sm text-slate-600">
+                                        {ingredient.unit || "Satuan"}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setMixIngredients((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                                        className="rounded px-3 py-2 text-sm text-red-600 hover:bg-red-50"
+                                        disabled={isSubmitting}
+                                    >
+                                        Hapus
+                                    </button>
+                                </div>
+                            );
+                        })}
+
+                        <button
+                            type="button"
+                            onClick={() => setMixIngredients((current) => [
+                                ...current,
+                                { mixId: "", mixName: "", quantity: "", unit: "", isDefault: true }
+                            ])}
+                            className="text-sm font-semibold text-[#005429] hover:underline"
+                            disabled={isSubmitting}
+                        >
+                            + Tambah bumbu campuran
+                        </button>
+                        {!recipeMixOptions.length && (
+                            <p className="mt-2 text-xs text-amber-700">
+                                Belum ada bumbu campuran siap pakai. Buat dan lengkapi dari Kelola bumbu campuran.
+                            </p>
+                        )}
+                    </section>
+
                     {/* Bahan Tambahan */}
                     <div className="mb-6">
                         <h2 className="text-lg font-semibold mb-4">Bahan Tambahan (Opsional)</h2>
                         {subIngredients.map((item, index) => (
-                            <div key={index} className="grid grid-cols-5 gap-4 mb-2 items-center">
+                            <div key={index} className="grid grid-cols-1 gap-3 mb-2 items-center sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(5rem,0.8fr)_minmax(6rem,0.8fr)_minmax(5rem,0.7fr)_auto]">
                                 <Select
                                     className="text-sm"
                                     classNamePrefix="react-select"
                                     options={productOptions}
-                                    value={productOptions.find(opt => opt.value === item.productName) || null}
+                                    value={getSelectedProductOption(item)}
                                     onChange={(selected) => {
                                         const updated = [...subIngredients];
                                         updated[index] = {
                                             ...updated[index],
-                                            productId: selected?._id || "",
-                                            productName: selected?.value || "",
+                                            productId: selected?.value || "",
+                                            productName: selected?.name || "",
                                             productSku: selected?.sku || "",
                                             unit: selected?.unit || "",
                                         };
                                         setSubIngredients(updated);
                                     }}
+                                    filterOption={filterIngredientOption}
+                                    formatOptionLabel={formatIngredientOption}
                                     placeholder="Pilih Bahan Baku"
                                     styles={customSelectStyles}
                                     isClearable
@@ -682,23 +878,25 @@ const ReceiptMenu = () => {
                                     </div>
 
                                     {topping.ingredients.map((ing, iIdx) => (
-                                        <div key={iIdx} className="grid grid-cols-5 gap-4 mb-2 items-center">
+                                        <div key={iIdx} className="grid grid-cols-1 gap-3 mb-2 items-center sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(5rem,0.8fr)_minmax(6rem,0.8fr)_minmax(5rem,0.7fr)_auto]">
                                             <Select
                                                 className="text-sm"
                                                 classNamePrefix="react-select"
                                                 options={productOptions}
-                                                value={productOptions.find(opt => opt.value === ing.productName) || null}
+                                                value={getSelectedProductOption(ing)}
                                                 onChange={(select) => {
                                                     const updated = [...toppingOptions];
                                                     updated[tIdx].ingredients[iIdx] = {
                                                         ...updated[tIdx].ingredients[iIdx],
-                                                        productId: select?._id || "",
-                                                        productName: select?.value || "",
+                                                        productId: select?.value || "",
+                                                        productName: select?.name || "",
                                                         productSku: select?.sku || "",
                                                         unit: select?.unit || ""
                                                     };
                                                     setToppingOptions(updated);
                                                 }}
+                                                filterOption={filterIngredientOption}
+                                                formatOptionLabel={formatIngredientOption}
                                                 placeholder="Pilih Bahan"
                                                 styles={customSelectStyles}
                                                 isClearable
@@ -805,25 +1003,28 @@ const ReceiptMenu = () => {
                                 </div>
 
                                 {addon.ingredients.map((ing, iIdx) => (
-                                    <div key={iIdx} className="grid grid-cols-5 gap-4 mb-2 items-center">
+                                    <div key={iIdx} className="grid grid-cols-1 gap-3 mb-2 items-center sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(5rem,0.8fr)_minmax(6rem,0.8fr)_minmax(5rem,0.7fr)_auto]">
                                         <Select
                                             className="text-sm"
                                             classNamePrefix="react-select"
                                             options={productOptions}
-                                            value={productOptions.find(opt => opt.value === ing.productName) || null}
+                                            value={getSelectedProductOption(ing)}
                                             onChange={(select) => {
                                                 const updated = [...addonOptions];
                                                 updated[aIdx].ingredients[iIdx] = {
                                                     ...updated[aIdx].ingredients[iIdx],
-                                                    productId: select?._id || "",
-                                                    productName: select?.value || "",
+                                                    productId: select?.value || "",
+                                                    productName: select?.name || "",
                                                     productSku: select?.sku || "",
                                                     unit: select?.unit || "",
                                                 };
                                                 setAddonOptions(updated);
                                             }}
+                                            filterOption={filterIngredientOption}
+                                            formatOptionLabel={formatIngredientOption}
                                             placeholder="Pilih Bahan"
                                             isClearable
+                                            isDisabled={isSubmitting}
                                             required
                                         />
                                         <input
@@ -847,6 +1048,7 @@ const ReceiptMenu = () => {
                                             min="0"
                                             step="0.001"
                                             required
+                                            disabled={isSubmitting}
                                         />
                                         <input
                                             type="text"
@@ -886,6 +1088,7 @@ const ReceiptMenu = () => {
                                         setAddonOptions(updated);
                                     }}
                                     className="text-blue-600 text-sm mt-2"
+                                    disabled={isSubmitting}
                                 >
                                     + Tambah Bahan
                                 </button>
@@ -902,9 +1105,10 @@ const ReceiptMenu = () => {
                         </Link>
                         <button
                             type="submit"
-                            className="bg-[#005429] text-white px-6 py-2 rounded"
+                            className="bg-[#005429] text-white px-6 py-2 rounded disabled:cursor-not-allowed disabled:opacity-60"
+                            disabled={isSubmitting}
                         >
-                            Simpan
+                            {isSubmitting ? "Menyimpan..." : "Simpan Resep"}
                         </button>
                     </div>
                 </form>

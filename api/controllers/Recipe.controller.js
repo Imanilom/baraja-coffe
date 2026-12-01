@@ -1,4 +1,5 @@
 import Recipe from '../models/modul_menu/Recipe.model.js';
+import RecipeMix from '../models/modul_menu/RecipeMix.model.js';
 import { MenuItem } from '../models/MenuItem.model.js';
 import ProductStock from '../models/modul_menu/ProductStock.model.js';
 import MenuStock from '../models/modul_menu/MenuStock.model.js';
@@ -6,17 +7,33 @@ import Product from '../models/modul_market/Product.model.js';
 import Warehouse from '../models/modul_market/Warehouse.model.js';
 import mongoose from 'mongoose';
 import {
-  calculateMaxPortionsForWarehouse,
+  calculateRecipeMaxPortionsForWarehouse,
   getWorkstationWarehouseMapping,
-  calculateMenuItemStockForWarehouse
+  calculateMenuItemStockForWarehouse,
+  recalculateMenuItemStocks
 } from '../utils/stockCalculator.js';
 import { calibrateSingleMenuStockForAllWarehouses } from '../jobs/stockCalibration.job.js';
 import {
   recipeQuantityToStockQuantity,
   stockQuantityToRecipeQuantity
 } from '../utils/recipeUnitConversion.js';
+import { calculateRecipeCost } from '../utils/recipeCost.js';
+import { expandRecipeIngredients } from '../utils/recipeMixIngredients.js';
 
 const productIdString = (value) => value?._id?.toString() || value?.toString() || '';
+
+async function findRecipesUsingProducts(productIds) {
+  const mixIds = await RecipeMix.distinct('_id', {
+    'ingredients.productId': { $in: productIds }
+  });
+  const conditions = [
+    { 'baseIngredients.productId': { $in: productIds } },
+    { 'toppingOptions.ingredients.productId': { $in: productIds } },
+    { 'addonOptions.ingredients.productId': { $in: productIds } }
+  ];
+  if (mixIds.length) conditions.push({ 'mixIngredients.mixId': { $in: mixIds } });
+  return Recipe.find({ $or: conditions });
+}
 
 async function validateRecipeIngredientUnits(ingredientGroups, session) {
   const ingredients = ingredientGroups.flat().filter(Boolean);
@@ -47,48 +64,66 @@ async function validateRecipeIngredientUnits(ingredientGroups, session) {
 /**
  * Hitung porsi maksimal berdasarkan bahan tersedia di semua warehouse terkait
  */
-export const calculateCostPrice = async (menuItemId, recipeOverride = null) => {
+export const calculateCostPrice = async (menuItemId, recipeOverride = null, session = null) => {
   let recipe;
 
   if (recipeOverride) {
     recipe = recipeOverride;
   } else {
-    recipe = await Recipe.findOne({ menuItemId });
+    let query = Recipe.findOne({ menuItemId });
+    if (session) query = query.session(session);
+    recipe = await query;
   }
 
   if (!recipe) return 0;
 
-  let total = 0;
+  return calculateRecipeCost(recipe, session);
+};
 
-  const getPrice = (product) => {
-    if (!product?.suppliers?.length) return 0;
-    const sorted = [...product.suppliers].sort((a, b) =>
-      new Date(b.lastPurchaseDate) - new Date(a.lastPurchaseDate)
-    );
-    return sorted[0]?.price || 0;
-  };
+async function validateRecipeMixIngredients(mixIngredients, session) {
+  if (!Array.isArray(mixIngredients)) {
+    throw Object.assign(new Error('Daftar bumbu campuran harus berupa array'), { statusCode: 400 });
+  }
+  if (!mixIngredients.length) return [];
 
-  const sumIngredients = async (ingredients) => {
-    for (const ing of ingredients) {
-      const product = await Product.findById(ing.productId);
-      if (!product) continue;
-      const price = getPrice(product);
-      total += price * recipeQuantityToStockQuantity(
-        ing.quantity,
-        product,
-        ing.unit
-      );
-    }
-  };
-
-  await sumIngredients(recipe.baseIngredients);
-
-  for (const addon of recipe.addonOptions) {
-    await sumIngredients(addon.ingredients);
+  const mixIds = [...new Set(mixIngredients.map((ingredient) =>
+    productIdString(ingredient.mixId)
+  ))];
+  if (mixIds.some((id) => !mongoose.Types.ObjectId.isValid(id))) {
+    throw Object.assign(new Error('Bumbu campuran tidak valid'), { statusCode: 400 });
   }
 
-  return total;
-};
+  const mixes = await RecipeMix.find({ _id: { $in: mixIds } }).session(session);
+  const mixesById = new Map(mixes.map((mix) => [mix._id.toString(), mix]));
+
+  return mixIngredients.map((ingredient) => {
+    const mix = mixesById.get(productIdString(ingredient.mixId));
+    if (!mix || mix.isDraft || !(mix.outputQuantity > 0) || !mix.outputUnit) {
+      throw Object.assign(
+        new Error(`Bumbu ${ingredient.mixName || ''} belum lengkap dan belum bisa dipakai menu`),
+        { statusCode: 409 }
+      );
+    }
+
+    const quantity = Number(ingredient.quantity);
+    const unit = String(ingredient.unit || '').trim();
+    if (!Number.isFinite(quantity) || quantity <= 0 ||
+        unit.toLowerCase() !== mix.outputUnit.trim().toLowerCase()) {
+      throw Object.assign(
+        new Error(`Takaran pemakaian bumbu ${mix.name} harus diisi dalam satuan ${mix.outputUnit}`),
+        { statusCode: 400 }
+      );
+    }
+
+    return {
+      mixId: mix._id,
+      mixName: mix.name,
+      quantity,
+      unit: mix.outputUnit,
+      isDefault: ingredient.isDefault !== false
+    };
+  });
+}
 
 /**
  * Update semua menuItem dengan hitungan availableStock berdasarkan semua warehouse
@@ -106,7 +141,7 @@ export const updateMenuAvailableStock = async (req, res) => {
     for (const menuItem of menuItems) {
       const recipe = await Recipe.findOne({ menuItemId: menuItem._id }).session(session);
 
-      if (!recipe || !recipe.baseIngredients.length) {
+      if (!recipe || (!recipe.baseIngredients.length && !recipe.mixIngredients.length)) {
         // Update MenuStock untuk semua warehouse terkait
         const workstation = menuItem.workstation;
         if (workstation) {
@@ -145,13 +180,9 @@ export const updateMenuAvailableStock = async (req, res) => {
         const warehouses = await getWorkstationWarehouseMapping(workstation);
 
         for (const [warehouseType, warehouseId] of Object.entries(warehouses)) {
-          // Filter hanya baseIngredients yang isDefault = true
-          const defaultIngredients = recipe.baseIngredients.filter(ing => ing.isDefault);
           let calculatedStock = 0;
 
-          if (defaultIngredients.length) {
-            calculatedStock = await calculateMaxPortionsForWarehouse(defaultIngredients, warehouseId);
-          }
+          calculatedStock = await calculateRecipeMaxPortionsForWarehouse(recipe, warehouseId, session);
 
           // Update atau buat MenuStock untuk warehouse ini
           const menuStock = await MenuStock.findOneAndUpdate(
@@ -406,11 +437,8 @@ export const updateSingleMenuStock = async (req, res) => {
       }
 
       let calculatedStock = 0;
-      if (recipe?.baseIngredients?.length) {
-        const defaultIngredients = recipe.baseIngredients.filter(ing => ing.isDefault);
-        if (defaultIngredients.length) {
-          calculatedStock = await calculateMaxPortionsForWarehouse(defaultIngredients, warehouseId);
-        }
+      if (recipe) {
+        calculatedStock = await calculateRecipeMaxPortionsForWarehouse(recipe, warehouseId, session);
       }
 
       // Update MenuStock untuk warehouse tertentu
@@ -458,11 +486,8 @@ export const updateSingleMenuStock = async (req, res) => {
       // Update untuk semua warehouse terkait
       for (const [warehouseType, whId] of Object.entries(warehouses)) {
         let calculatedStock = 0;
-        if (recipe?.baseIngredients?.length) {
-          const defaultIngredients = recipe.baseIngredients.filter(ing => ing.isDefault);
-          if (defaultIngredients.length) {
-            calculatedStock = await calculateMaxPortionsForWarehouse(defaultIngredients, whId);
-          }
+        if (recipe) {
+          calculatedStock = await calculateRecipeMaxPortionsForWarehouse(recipe, whId, session);
         }
 
         // Update MenuStock untuk setiap warehouse
@@ -631,11 +656,8 @@ export const adjustMenuStock = async (req, res) => {
         .session(session);
       let calculatedStock = 0;
 
-      if (recipe?.baseIngredients?.length) {
-        const defaultIngredients = recipe.baseIngredients.filter(ing => ing.isDefault);
-        if (defaultIngredients.length) {
-          calculatedStock = await calculateMaxPortionsForWarehouse(defaultIngredients, targetWarehouseId);
-        }
+      if (recipe) {
+        calculatedStock = await calculateRecipeMaxPortionsForWarehouse(recipe, targetWarehouseId, session);
       }
 
       const effectiveStock = calculatedStock;
@@ -763,11 +785,8 @@ export const adjustMenuStock = async (req, res) => {
         .session(session);
       let calculatedStock = 0;
 
-      if (recipe?.baseIngredients?.length) {
-        const defaultIngredients = recipe.baseIngredients.filter(ing => ing.isDefault);
-        if (defaultIngredients.length) {
-          calculatedStock = await calculateMaxPortionsForWarehouse(defaultIngredients, targetWarehouseId);
-        }
+      if (recipe) {
+        calculatedStock = await calculateRecipeMaxPortionsForWarehouse(recipe, targetWarehouseId, session);
       }
 
       stockDoc = new MenuStock({
@@ -958,11 +977,11 @@ const handleWasteStockMovement = async (
     const recipe = await Recipe.findOne({ menuItemId })
       .populate('baseIngredients.productId', 'recipeUnit recipeConversionFactor')
       .session(session);
-    if (!recipe || !recipe.baseIngredients || recipe.baseIngredients.length === 0) {
+    if (!recipe || (!recipe.baseIngredients.length && !recipe.mixIngredients.length)) {
       throw new Error('Resep tidak ditemukan untuk menu item ini');
     }
 
-    const defaultIngredients = recipe.baseIngredients.filter(ing => ing.isDefault);
+    const defaultIngredients = await expandRecipeIngredients(recipe, { session, defaultOnly: true });
 
     for (const ingredient of defaultIngredients) {
       const productId = ingredient.productId?._id || ingredient.productId;
@@ -1235,6 +1254,9 @@ export const getMenuStockDetails = async (req, res) => {
       .populate('warehouseStocks.warehouseId', 'name code');
 
     const recipe = await Recipe.findOne({ menuItemId }).populate('baseIngredients.productId');
+    const expandedIngredients = recipe
+      ? await expandRecipeIngredients(recipe)
+      : [];
 
     let menuStocks;
     if (warehouseId) {
@@ -1288,17 +1310,19 @@ export const getMenuStockDetails = async (req, res) => {
         lastCalculatedAt: stock.lastCalculatedAt,
         lastAdjustedAt: stock.lastAdjustedAt
       })),
-      baseIngredients: recipe.baseIngredients.map(ing => {
+      baseIngredients: expandedIngredients.map(ing => {
+        const product = ing.productId?._id ? ing.productId : null;
         const ingredientDetails = {
-          productId: ing.productId._id,
-          productName: ing.productName,
-          productSku: ing.productSku,
+          productId: product?._id || ing.productId,
+          productName: ing.productName || product?.name,
+          productSku: ing.productSku || product?.sku,
           quantityRequired: ing.quantity,
           unit: ing.unit,
-          stockUnit: ing.productId.unit,
-          recipeUnit: ing.productId.recipeUnit || ing.productId.unit,
-          recipeConversionFactor: ing.productId.recipeConversionFactor || 1,
+          stockUnit: product?.unit,
+          recipeUnit: product?.recipeUnit || product?.unit,
+          recipeConversionFactor: product?.recipeConversionFactor || 1,
           isDefault: ing.isDefault || false,
+          mixNames: ing.sourceMixNames || [],
           warehouseStocks: []
         };
 
@@ -1594,7 +1618,13 @@ export const createRecipe = async (req, res) => {
   session.startTransaction();
 
   try {
-    const { menuItemId, baseIngredients, toppingOptions, addonOptions } = req.body;
+    const {
+      menuItemId,
+      baseIngredients = [],
+      mixIngredients = [],
+      toppingOptions,
+      addonOptions
+    } = req.body;
 
     const menuItem = await MenuItem.findById(menuItemId).session(session);
     if (!menuItem) {
@@ -1604,11 +1634,18 @@ export const createRecipe = async (req, res) => {
       });
     }
 
-    if (!Array.isArray(baseIngredients) || baseIngredients.length === 0) {
+    if (!Array.isArray(baseIngredients)) {
       return res.status(400).json({
         success: false,
-        message: 'Harus ada bahan utama'
+        message: 'Daftar bahan utama harus berupa array'
       });
+    }
+    const normalizedMixIngredients = await validateRecipeMixIngredients(mixIngredients, session);
+    if (!baseIngredients.length && !normalizedMixIngredients.length) {
+      throw Object.assign(
+        new Error('Tambahkan minimal satu bahan utama atau bumbu campuran'),
+        { statusCode: 400 }
+      );
     }
     await validateRecipeIngredientUnits([
       baseIngredients,
@@ -1631,6 +1668,7 @@ export const createRecipe = async (req, res) => {
     const newRecipe = new Recipe({
       menuItemId,
       baseIngredients,
+      mixIngredients: normalizedMixIngredients,
       toppingOptions: toppingOptions || [],
       addonOptions: addonOptions || []
     });
@@ -1643,7 +1681,7 @@ export const createRecipe = async (req, res) => {
     }
 
     // Hitung HPP
-    const newCostPrice = await calculateCostPrice(menuItemId, newRecipe);
+    const newCostPrice = await calculateCostPrice(menuItemId, newRecipe, session);
     menuItem.costPrice = newCostPrice;
 
     // Jika ada workstation, hitung initial stock untuk semua warehouse
@@ -1653,12 +1691,9 @@ export const createRecipe = async (req, res) => {
       let totalAvailableStock = 0;
 
       for (const [warehouseType, whId] of Object.entries(warehouses)) {
-        const defaultIngredients = newRecipe.baseIngredients.filter(ing => ing.isDefault);
         let calculatedStock = 0;
 
-        if (defaultIngredients.length) {
-          calculatedStock = await calculateMaxPortionsForWarehouse(defaultIngredients, whId);
-        }
+        calculatedStock = await calculateRecipeMaxPortionsForWarehouse(newRecipe, whId, session);
 
         // Buat MenuStock untuk setiap warehouse
         await MenuStock.create([{
@@ -1719,6 +1754,7 @@ export const getAllRecipes = async (req, res) => {
   try {
     const recipes = await Recipe.find()
       .populate('menuItemId', 'name price category')
+      .populate('mixIngredients.mixId', 'name outputQuantity outputUnit isDraft')
       .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -1746,7 +1782,8 @@ export const getRecipeById = async (req, res) => {
     }
 
     const recipe = await Recipe.findById(id)
-      .populate('menuItemId', 'name price category');
+      .populate('menuItemId', 'name price category')
+      .populate('mixIngredients.mixId', 'name outputQuantity outputUnit isDraft');
 
     if (!recipe) {
       return res.status(404).json({ success: false, message: 'Resep tidak ditemukan' });
@@ -1773,7 +1810,7 @@ export const updateRecipe = async (req, res) => {
 
   try {
     const { id } = req.params;
-    const { baseIngredients, toppingOptions, addonOptions } = req.body;
+    const { baseIngredients, mixIngredients, toppingOptions, addonOptions } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ success: false, message: 'ID Resep tidak valid' });
@@ -1789,8 +1826,19 @@ export const updateRecipe = async (req, res) => {
       toppingOptions !== undefined ? toppingOptions : recipe.toppingOptions;
     const updatedAddonOptions =
       addonOptions !== undefined ? addonOptions : recipe.addonOptions;
+    const updatedBaseIngredients =
+      baseIngredients !== undefined ? baseIngredients : recipe.baseIngredients;
+    const updatedMixIngredients = mixIngredients !== undefined
+      ? await validateRecipeMixIngredients(mixIngredients, session)
+      : recipe.mixIngredients;
+    if (!updatedBaseIngredients.length && !updatedMixIngredients.length) {
+      throw Object.assign(
+        new Error('Tambahkan minimal satu bahan utama atau bumbu campuran'),
+        { statusCode: 400 }
+      );
+    }
     await validateRecipeIngredientUnits([
-      baseIngredients || recipe.baseIngredients,
+      updatedBaseIngredients,
       ...(Array.isArray(updatedToppingOptions)
         ? updatedToppingOptions.map((option) => option?.ingredients || [])
         : []),
@@ -1800,17 +1848,19 @@ export const updateRecipe = async (req, res) => {
     ], session);
 
     // Update field
-    if (baseIngredients) recipe.baseIngredients = baseIngredients;
+    if (baseIngredients !== undefined) recipe.baseIngredients = updatedBaseIngredients;
+    if (mixIngredients !== undefined) recipe.mixIngredients = updatedMixIngredients;
     if (toppingOptions !== undefined) recipe.toppingOptions = toppingOptions;
     if (addonOptions !== undefined) recipe.addonOptions = addonOptions;
 
     await recipe.save({ session });
 
     // Hitung ulang HPP setelah update bahan
-    const newCostPrice = await calculateCostPrice(recipe.menuItemId);
+    const newCostPrice = await calculateCostPrice(recipe.menuItemId, recipe, session);
     await MenuItem.findByIdAndUpdate(recipe.menuItemId, { costPrice: newCostPrice }, { session });
 
     await session.commitTransaction();
+    await recalculateMenuItemStocks(recipe.menuItemId);
 
     res.status(200).json({
       success: true,
@@ -1877,7 +1927,8 @@ export const getRecipeByMenuId = async (req, res) => {
     }
 
     const recipe = await Recipe.findOne({ menuItemId: menuId })
-      .populate('menuItemId', 'name price category');
+      .populate('menuItemId', 'name price category')
+      .populate('mixIngredients.mixId', 'name outputQuantity outputUnit isDraft');
 
     if (!recipe) {
       return res.status(404).json({ success: false, message: 'Resep tidak ditemukan' });
@@ -1913,13 +1964,7 @@ export const getRecipesByProduct = async (req, res) => {
     }
 
     // Cari semua recipe yang menggunakan produk ini di baseIngredients
-    const recipesWithProduct = await Recipe.find({
-      $or: [
-        { 'baseIngredients.productId': productId },
-        { 'toppingOptions.ingredients.productId': productId },
-        { 'addonOptions.ingredients.productId': productId }
-      ]
-    })
+    const recipesWithProduct = await findRecipesUsingProducts([productId])
       .populate('menuItemId', 'name price category availableStock isActive')
       .populate('baseIngredients.productId', 'name sku unit recipeUnit recipeConversionFactor suppliers')
       .populate('toppingOptions.ingredients.productId', 'name sku unit recipeUnit recipeConversionFactor suppliers')
@@ -1935,12 +1980,13 @@ export const getRecipesByProduct = async (req, res) => {
     }
 
     // Format response dengan detail penggunaan produk
-    const formattedRecipes = recipesWithProduct.map(recipe => {
+    const formattedRecipes = await Promise.all(recipesWithProduct.map(async (recipe) => {
       const recipeObj = recipe.toObject();
+      const expandedBaseIngredients = await expandRecipeIngredients(recipe);
 
       // Cari di baseIngredients
-      const inBaseIngredients = recipe.baseIngredients.filter(
-        ing => ing.productId && ing.productId._id.toString() === productId
+      const inBaseIngredients = expandedBaseIngredients.filter(
+        (ingredient) => productIdString(ingredient.productId) === productId
       );
 
       // Cari di toppingOptions
@@ -1986,7 +2032,8 @@ export const getRecipesByProduct = async (req, res) => {
           inBaseIngredients: inBaseIngredients.map(ing => ({
             quantity: ing.quantity,
             unit: ing.unit,
-            isDefault: ing.isDefault || false
+            isDefault: ing.isDefault || false,
+            mixNames: ing.sourceMixNames
           })),
           inToppingOptions,
           inAddonOptions
@@ -1995,7 +2042,7 @@ export const getRecipesByProduct = async (req, res) => {
         createdAt: recipeObj.createdAt,
         updatedAt: recipeObj.updatedAt
       };
-    });
+    }));
 
     res.status(200).json({
       success: true,
@@ -2040,13 +2087,7 @@ export const getRecipesByProductWithStock = async (req, res) => {
     const productStock = await ProductStock.findOne({ productId });
 
     // Cari semua recipe yang menggunakan produk ini
-    const recipesWithProduct = await Recipe.find({
-      $or: [
-        { 'baseIngredients.productId': productId },
-        { 'toppingOptions.ingredients.productId': productId },
-        { 'addonOptions.ingredients.productId': productId }
-      ]
-    })
+    const recipesWithProduct = await findRecipesUsingProducts([productId])
       .populate('menuItemId', 'name price category availableStock isActive')
       .populate('baseIngredients.productId', 'name sku unit recipeUnit recipeConversionFactor suppliers')
       .populate('toppingOptions.ingredients.productId', 'name sku unit recipeUnit recipeConversionFactor suppliers')
@@ -2070,20 +2111,24 @@ export const getRecipesByProductWithStock = async (req, res) => {
         let totalUsage = 0;
         const usageDetails = [];
 
-        // Base ingredients
-        recipe.baseIngredients.forEach(ing => {
-          if (ing.productId && ing.productId._id.toString() === productId) {
+        // Base ingredients, including raw materials expanded from virtual mixes
+        const expandedBaseIngredients = await expandRecipeIngredients(recipe);
+        expandedBaseIngredients.forEach(ing => {
+          if (productIdString(ing.productId) === productId) {
             totalUsage += recipeQuantityToStockQuantity(
               ing.quantity,
               ing.productId,
               ing.unit
             );
             usageDetails.push({
-              type: 'base',
-              location: 'Bahan Utama',
+              type: ing.sourceMixNames?.length ? 'mix' : 'base',
+              location: ing.sourceMixNames?.length
+                ? `Bumbu campuran: ${ing.sourceMixNames.join(', ')}`
+                : 'Bahan Utama',
               quantity: ing.quantity,
               unit: ing.unit,
-              isDefault: ing.isDefault || false
+              isDefault: ing.isDefault || false,
+              mixNames: ing.sourceMixNames
             });
           }
         });
@@ -2211,13 +2256,7 @@ export const getRecipesByProductName = async (req, res) => {
     const productIds = products.map(p => p._id);
 
     // Cari recipe yang menggunakan produk-produk tersebut
-    const recipesWithProducts = await Recipe.find({
-      $or: [
-        { 'baseIngredients.productId': { $in: productIds } },
-        { 'toppingOptions.ingredients.productId': { $in: productIds } },
-        { 'addonOptions.ingredients.productId': { $in: productIds } }
-      ]
-    })
+    const recipesWithProducts = await findRecipesUsingProducts(productIds)
       .populate('menuItemId', 'name price category availableStock isActive')
       .populate('baseIngredients.productId', 'name sku unit suppliers')
       .populate('toppingOptions.ingredients.productId', 'name sku unit suppliers')
@@ -2233,23 +2272,27 @@ export const getRecipesByProductName = async (req, res) => {
     }
 
     // Format response
-    const formattedRecipes = recipesWithProducts.map(recipe => {
+    const formattedRecipes = await Promise.all(recipesWithProducts.map(async (recipe) => {
       const recipeObj = recipe.toObject();
+      const expandedBaseIngredients = await expandRecipeIngredients(recipe);
 
       // Cari semua produk yang match dalam recipe ini
       const matchedProducts = [];
 
-      // Base ingredients
-      recipe.baseIngredients.forEach(ing => {
-        if (ing.productId && productIds.includes(ing.productId._id)) {
+      // Base ingredients, including raw materials expanded from virtual mixes
+      expandedBaseIngredients.forEach(ing => {
+        if (ing.productId && productIds.some((id) => productIdString(id) === productIdString(ing.productId))) {
           matchedProducts.push({
-            productId: ing.productId._id,
+            productId: productIdString(ing.productId),
             productName: ing.productId.name,
-            type: 'base',
-            location: 'Bahan Utama',
+            type: ing.sourceMixNames?.length ? 'mix' : 'base',
+            location: ing.sourceMixNames?.length
+              ? `Bumbu campuran: ${ing.sourceMixNames.join(', ')}`
+              : 'Bahan Utama',
             quantity: ing.quantity,
             unit: ing.unit,
-            isDefault: ing.isDefault || false
+            isDefault: ing.isDefault || false,
+            mixNames: ing.sourceMixNames
           });
         }
       });
@@ -2301,7 +2344,7 @@ export const getRecipesByProductName = async (req, res) => {
         createdAt: recipeObj.createdAt,
         updatedAt: recipeObj.updatedAt
       };
-    });
+    }));
 
     res.status(200).json({
       success: true,
@@ -2349,13 +2392,7 @@ export const getProductRecipeUsageSummary = async (req, res) => {
     }
 
     // Cari semua recipe yang menggunakan produk ini
-    const recipes = await Recipe.find({
-      $or: [
-        { 'baseIngredients.productId': productId },
-        { 'toppingOptions.ingredients.productId': productId },
-        { 'addonOptions.ingredients.productId': productId }
-      ]
-    })
+    const recipes = await findRecipesUsingProducts([productId])
       .populate('menuItemId', 'name price category availableStock isActive')
       .populate('baseIngredients.productId', 'unit recipeUnit recipeConversionFactor')
       .populate('toppingOptions.ingredients.productId', 'unit recipeUnit recipeConversionFactor')
@@ -2370,9 +2407,10 @@ export const getProductRecipeUsageSummary = async (req, res) => {
     let totalUsageInAddons = 0;
     let activeMenuItems = 0;
 
-    recipes.forEach(recipe => {
-      // Base ingredients
-      recipe.baseIngredients.forEach(ing => {
+    for (const recipe of recipes) {
+      // Base ingredients, including raw materials expanded from virtual mixes
+      const expandedBaseIngredients = await expandRecipeIngredients(recipe);
+      expandedBaseIngredients.forEach(ing => {
         if (productIdString(ing.productId) === productId) {
           totalUsageInBase += recipeQuantityToStockQuantity(
             ing.quantity,
@@ -2412,7 +2450,7 @@ export const getProductRecipeUsageSummary = async (req, res) => {
       if (recipe.menuItemId && recipe.menuItemId.isActive) {
         activeMenuItems++;
       }
-    });
+    }
 
     const totalUsage = totalUsageInBase + totalUsageInToppings + totalUsageInAddons;
 

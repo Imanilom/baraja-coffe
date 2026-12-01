@@ -4,6 +4,7 @@ import Recipe from '../models/modul_menu/Recipe.model.js';
 import Product from '../models/modul_market/Product.model.js';
 import ProductStock from '../models/modul_menu/ProductStock.model.js';
 import { recipeQuantityToStockQuantity } from '../utils/recipeUnitConversion.js';
+import { expandRecipesIngredientMap } from '../utils/recipeMixIngredients.js';
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const validDate = (value) => {
@@ -72,6 +73,7 @@ export async function getSalesIngredientReconciliation(req, res) {
           .lean()
       : [];
     const recipeByMenuItem = new Map(recipes.map((recipe) => [recipe.menuItemId.toString(), recipe]));
+    const expandedIngredientsByMenu = await expandRecipesIngredientMap(recipes);
     const expectedByProduct = new Map();
     let salesLines = 0;
     let salesLinesWithoutRecipe = 0;
@@ -93,7 +95,11 @@ export async function getSalesIngredientReconciliation(req, res) {
           salesLinesWithoutRecipe += 1;
           continue;
         }
-        addIngredientUsage(expectedByProduct, recipe.baseIngredients, quantity);
+        addIngredientUsage(
+          expectedByProduct,
+          expandedIngredientsByMenu.get(menuItemId) || recipe.baseIngredients,
+          quantity
+        );
 
         for (const topping of item.toppings || []) {
           const option = (recipe.toppingOptions || []).find((entry) =>

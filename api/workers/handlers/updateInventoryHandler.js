@@ -8,6 +8,7 @@ import Product from '../../models/modul_market/Product.model.js';
 import { LockUtil } from '../../utils/lock.util.js';
 import { calibrateSingleMenuStockForAllWarehouses } from '../../jobs/stockCalibration.job.js';
 import { recipeQuantityToStockQuantity } from '../../utils/recipeUnitConversion.js';
+import { expandRecipeIngredients } from '../../utils/recipeMixIngredients.js';
 
 /**
  * UPDATE INVENTORY HANDLER - ENHANCED VERSION WITH ATOMIC LOCK
@@ -495,9 +496,10 @@ export async function updateInventoryHandler({ orderId, items, handledBy }) {
             }
 
             // ✅ PROCESS BASE INGREDIENTS DENGAN SAFE HANDLING
-            console.log(`   🧩 Processing ${recipe.baseIngredients?.length || 0} bahan dasar`);
+            const recipeIngredients = await expandRecipeIngredients(recipe, { session });
+            console.log(`   🧩 Processing ${recipeIngredients.length} bahan dasar dan bumbu campuran`);
             const baseIngredientResults = [];
-            for (const ing of recipe.baseIngredients || []) {
+            for (const ing of recipeIngredients) {
               const result = await processIngredientStockReduction(
                 ing,
                 item.quantity,

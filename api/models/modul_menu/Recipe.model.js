@@ -24,6 +24,29 @@ const ingredientSchema = new mongoose.Schema({
   }
 }, { _id: false });
 
+const mixIngredientSchema = new mongoose.Schema({
+  mixId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'RecipeMix',
+    required: true
+  },
+  mixName: { type: String, trim: true, default: '' },
+  quantity: {
+    type: Number,
+    required: true,
+    min: 0
+  },
+  unit: {
+    type: String,
+    required: true,
+    trim: true
+  },
+  isDefault: {
+    type: Boolean,
+    default: true
+  }
+}, { _id: false });
+
 const recipeSchema = new mongoose.Schema({
   menuItemId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -31,6 +54,7 @@ const recipeSchema = new mongoose.Schema({
     required: true
   },
   baseIngredients: [ingredientSchema], // Bahan utama menu
+  mixIngredients: { type: [mixIngredientSchema], default: [] },
   toppingOptions: [
     {
       toppingName: String, // Nama topping (match dengan field di MenuItem)

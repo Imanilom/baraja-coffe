@@ -8,6 +8,7 @@ import Product from '../models/modul_market/Product.model.js';
 import Request from '../models/modul_market/Request.model.js';
 import ProductStock from '../models/modul_menu/ProductStock.model.js';
 import Recipe from '../models/modul_menu/Recipe.model.js';
+import RecipeMix from '../models/modul_menu/RecipeMix.model.js';
 import StockMovement from '../models/modul_menu/StockMovement.model.js';
 import GoodsReceiptItem from '../models/modul_inventory/GoodsReceiptItem.model.js';
 import IntegrationMapping from '../models/modul_inventory/IntegrationMapping.model.js';
@@ -309,7 +310,7 @@ export async function deleteStoreIngredient(productId) {
   const product = await Product.findById(productId).select('_id name');
   if (!product) throw httpError(404, 'Bahan baku tidak ditemukan.');
 
-  const [recipeUsage, stockRecords, stockMovement, otherReferences] = await Promise.all([
+  const [recipeUsage, mixUsage, stockRecords, stockMovement, otherReferences] = await Promise.all([
     Recipe.exists({
       $or: [
         { 'baseIngredients.productId': product._id },
@@ -317,6 +318,7 @@ export async function deleteStoreIngredient(productId) {
         { 'addonOptions.ingredients.productId': product._id }
       ]
     }),
+    RecipeMix.exists({ 'ingredients.productId': product._id }),
     ProductStock.find({ productId: product._id })
       .select('currentStock movements')
       .lean(),
@@ -340,8 +342,8 @@ export async function deleteStoreIngredient(productId) {
     ])
   ]);
 
-  if (recipeUsage) {
-    throw httpError(409, 'Bahan baku masih digunakan dalam resep. Hapus dari resep terlebih dahulu.');
+  if (recipeUsage || mixUsage) {
+    throw httpError(409, 'Bahan baku masih digunakan dalam resep atau bumbu campuran. Hapus dari resep terlebih dahulu.');
   }
   if (stockMovement || stockRecords.some((stock) =>
     Number(stock.currentStock) > 0 || (stock.movements || []).length > 0
