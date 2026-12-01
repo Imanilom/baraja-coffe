@@ -45,7 +45,7 @@ try {
   await mongoose.connect(replSet.getUri());
   const [productA, productB, warehouseA, warehouseB] = await Promise.all([
     Product.create({ sku: 'RCV-TEST-A', name: 'Receiving Test A', category: 'food', unit: 'kg' }),
-    Product.create({ sku: 'RCV-TEST-B', name: 'Receiving Test B', category: 'food', unit: 'kg' }),
+    Product.create({ sku: 'RCV-TEST-B', name: 'Receiving Test B', category: 'food', unit: 'gram' }),
     Warehouse.create({ code: 'rcv-a', name: 'Receiving Warehouse A', type: 'central' }),
     Warehouse.create({ code: 'rcv-b', name: 'Receiving Warehouse B', type: 'department' })
   ]);
@@ -110,7 +110,10 @@ try {
     sourceSystem: 'BARAJA_STORE',
     entityType: 'PRODUCT',
     externalId: 'STORE-PRODUCT-B',
-    internalId: productB._id
+    internalId: productB._id,
+    sourceUnit: 'kg',
+    inventoryUnit: 'gram',
+    conversionFactor: 1000
   });
   const imported = await ingestGoodsReceipt(payload);
   assert.equal(imported.duplicate, false);
@@ -141,8 +144,8 @@ try {
       accepted_qty: 5,
       rejected_qty: 0,
       warehouse_id: warehouseB._id.toString(),
-      conversion_factor: 1,
-      inventory_unit: 'kg'
+      conversion_factor: 1000,
+      inventory_unit: 'gram'
     }
   ], verifierId);
   await submitGoodsReceiptForApproval(imported.receipt._id, verifierId);
@@ -156,7 +159,7 @@ try {
   const stockA = await ProductStock.findOne({ productId: productA._id, warehouse: warehouseA._id });
   const stockB = await ProductStock.findOne({ productId: productB._id, warehouse: warehouseB._id });
   assert.equal(stockA.currentStock, 7);
-  assert.equal(stockB.currentStock, 5);
+  assert.equal(stockB.currentStock, 5000);
   assert.equal(await StockMovement.countDocuments({ referenceType: 'GoodsReceipt' }), 2);
   const movements = await StockMovement.find({ referenceType: 'GoodsReceipt' }).sort({ quantity: 1 });
   assert.deepEqual(movements.map((movement) => movement.movementType), ['GOODS_RECEIPT', 'GOODS_RECEIPT']);

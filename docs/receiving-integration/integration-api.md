@@ -26,7 +26,24 @@ Amphitheater must connect to a MongoDB replica set or other transaction-capable 
 
 ## Mapping setup
 
-Before enabling delivery, create mappings through the Amphitheater admin page or API:
+Store and Amphitheater keep separate product IDs. Map each Store purchasing item to its Amphitheater ingredient in the Store product editor; the mapping is stored in Amphitheater and is shared by receipt posting, recipe HPP, and stock opname. A Store product and an Amphitheater ingredient can each have only one active counterpart.
+
+The Store backend saves mappings through the shared-secret integration endpoint:
+
+```http
+PUT /api/integration/store/product-mappings
+```
+
+```json
+{
+  "store_product_id": "<Baraja-Store-Product-ObjectId>",
+  "amphitheater_product_id": "<Amphitheater-Product-ObjectId>",
+  "source_unit": "Kilogram",
+  "conversion_factor": 1000
+}
+```
+
+`conversion_factor` is the Amphitheater inventory quantity for one Store purchase unit; for example, one kilogram maps to 1,000 grams. Amphitheater inventory unit is taken from the linked ingredient. Clearing `amphitheater_product_id` deactivates the link. Product mappings can also be maintained by an Amphitheater administrator:
 
 ```http
 GET    /api/integration/mappings
@@ -41,11 +58,13 @@ Example product mapping:
   "entityType": "PRODUCT",
   "externalId": "<Baraja-Store-Product-ObjectId>",
   "internalId": "<Amphitheater-Product-ObjectId>",
-  "conversionFactor": 1
+  "sourceUnit": "Kilogram",
+  "inventoryUnit": "gram",
+  "conversionFactor": 1000
 }
 ```
 
-Supported `entityType` values are `PRODUCT`, `WAREHOUSE`, `SUPPLIER`, and `UNIT`. Supplier mapping is required when the Store receipt identifies a supplier. A Warehouse mapping is a default suggestion only; staff still verify the Warehouse for each line. If the source and stock unit labels do not match, create a `UNIT` mapping with `inventoryUnit` and a positive `conversionFactor`.
+Supported `entityType` values are `PRODUCT`, `WAREHOUSE`, `SUPPLIER`, and `UNIT`. Supplier mapping is required when the Store receipt identifies a supplier. A Warehouse mapping is a default suggestion only; staff still verify the Warehouse for each line. For product mappings, `sourceUnit` and `inventoryUnit` record the Store purchase and Amphitheater stock units, and a positive `conversionFactor` converts between them. `UNIT` mappings remain available for other integrations.
 
 The Store export resolves each line to exactly one verified PurchaseItem for the receipt's supplier. Missing or ambiguous PurchaseItem links and missing product/supplier mappings reject ingestion and remain visible as retryable outbox failures. The first imported PurchaseItem balance also captures earlier accepted Store receipts as `historicalReceivedQty`; those earlier quantities constrain receiving but are not added to current Amphitheater stock.
 
@@ -64,7 +83,7 @@ Purchase-item outstanding quantity is protected twice: approval atomically reser
 
 - Waste recorded against a Store receipt line is sent as `received_waste_qty`. The Store export sends `accepted_qty` net of this waste; Coffee validates `accepted_qty + received_waste_qty + rejected_qty <= received_qty` and only posts net accepted stock.
 - Post-receipt stock waste is delivered separately to `POST /api/integration/wastes`. Product, Warehouse, and unit mappings must resolve and available stock must cover the quantity. Coffee stores the external waste ID and stock movement transactionally; repeating the same event is idempotent and a changed payload for the same ID is rejected. Store exposes failures for retry.
-- Receipt posting and synchronized stock waste recalculate finished-menu stock for recipes that use the affected ingredients. Recipe setup and MenuStock remain managed in Coffee.
+- Receipt posting and synchronized stock waste recalculate finished-menu stock for recipes that use the affected ingredients. Recipe and stock masters remain in Coffee; Store exposes the integrated recipe editor and stock-opname screen without creating a second inventory balance.
 - Sales ingredient reconciliation is available at `GET /api/product/stock/reconciliation/sales` for inventory, admin, superadmin, or accounting roles. It compares recipe-expected consumption for completed orders with recorded sales stock movements, and includes current ingredient stock, unmatched sales/options, missing products, and unit mismatches. It uses current recipes, not historical recipe snapshots; missing or differing units are flagged rather than presented as a numeric variance.
 
 ## API endpoints

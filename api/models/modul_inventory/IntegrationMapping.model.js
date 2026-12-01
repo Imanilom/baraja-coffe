@@ -16,6 +16,7 @@ const integrationMappingSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     required: function () { return this.entityType !== 'UNIT'; }
   },
+  sourceUnit: { type: String, trim: true, default: '' },
   conversionFactor: { type: Number, min: 0.000000001, default: 1 },
   inventoryUnit: { type: String, trim: true, default: '' },
   isActive: { type: Boolean, default: true }

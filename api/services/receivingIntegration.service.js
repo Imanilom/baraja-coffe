@@ -80,7 +80,7 @@ async function resolveProduct(externalProductId, session) {
   if (!mapping) throw httpError(422, `No active Amphitheater product mapping for Store product ${externalProductId}`);
   const product = await Product.findById(mapping.internalId).session(session);
   if (!product) throw httpError(422, `Mapped Amphitheater product ${mapping.internalId} does not exist`);
-  return product;
+  return { product, mapping };
 }
 
 async function resolveWarehouse(externalLocationId, session) {
@@ -110,7 +110,20 @@ async function resolveSupplier(externalSupplierId, session) {
   return supplier;
 }
 
-async function resolveUnit(externalUnitId, sourceUnit, product, session) {
+async function resolveUnit(externalUnitId, sourceUnit, product, session, productMapping = null) {
+  if (productMapping?.inventoryUnit) {
+    const conversionFactor = Number(productMapping.conversionFactor);
+    if ((productMapping.sourceUnit && normalized(productMapping.sourceUnit) !== normalized(sourceUnit)) ||
+        normalized(productMapping.inventoryUnit) !== normalized(product.unit) ||
+        !Number.isFinite(conversionFactor) || conversionFactor <= 0) {
+      throw httpError(422, `Invalid product unit mapping for Store product ${productMapping.externalId}`);
+    }
+    return {
+      inventoryUnit: productMapping.inventoryUnit,
+      conversionFactor
+    };
+  }
+
   if (externalUnitId) {
     const mapping = await IntegrationMapping.findOne({
       sourceSystem: 'BARAJA_STORE',
@@ -152,9 +165,15 @@ async function ensurePurchaseBalance(item, session) {
 async function buildReceiptItems(receipt, payload, session) {
   const prepared = [];
   for (const sourceItem of payload.items) {
-    const product = await resolveProduct(sourceItem.external_product_id, session);
+    const { product, mapping } = await resolveProduct(sourceItem.external_product_id, session);
     const warehouse = await resolveWarehouse(payload.location?.external_location_id, session);
-    const unit = await resolveUnit(sourceItem.external_unit_id, sourceItem.source_unit, product, session);
+    const unit = await resolveUnit(
+      sourceItem.external_unit_id,
+      sourceItem.source_unit,
+      product,
+      session,
+      mapping
+    );
     const balance = await ensurePurchaseBalance(sourceItem, session);
 
     prepared.push({
@@ -345,7 +364,13 @@ export async function recordStoreWaste(payload) {
         throw httpError(422, `No active Amphitheater warehouse mapping for Store location ${payload.external_location_id}`);
       }
 
-      const unit = await resolveUnit(payload.external_unit_id, payload.source_unit, product, session);
+      const unit = await resolveUnit(
+        payload.external_unit_id,
+        payload.source_unit,
+        product,
+        session,
+        productMapping
+      );
       if (!unit.inventoryUnit || !Number.isFinite(Number(unit.conversionFactor)) || unit.conversionFactor <= 0) {
         throw httpError(422, `No compatible inventory unit mapping for Store unit ${payload.source_unit}`);
       }

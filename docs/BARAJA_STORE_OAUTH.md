@@ -28,14 +28,15 @@ POST /api/store/oauth/token
 Authorization: Basic <base64(client_id:client_secret)>
 Content-Type: application/x-www-form-urlencoded
 
-grant_type=client_credentials&scope=store%3Arevenue%3Aread%20store%3Asales-income%3Aread
+grant_type=client_credentials&scope=store%3Arevenue%3Aread%20store%3Asales-income%3Aread%20store%3Aproduct-sales%3Aread
 ```
 
-Parameter `scope` bersifat opsional. Jika tidak dikirim, token mendapat kedua
+Parameter `scope` bersifat opsional. Jika tidak dikirim, token mendapat ketiga
 scope berikut. Untuk akses minimum, minta hanya scope route yang diperlukan.
 
 - `store:revenue:read`
 - `store:sales-income:read`
+- `store:product-sales:read`
 
 Respons berisi `access_token`, tipe `Bearer`, masa berlaku 900 detik, dan
 scope yang diberikan. Gunakan token di header `Authorization: Bearer ...`.
@@ -62,6 +63,18 @@ Authorization: Bearer <access_token>
 Scope: `store:sales-income:read`. Mengembalikan pemasukan pembayaran berstatus
 `paid`, `settlement`, atau `partial`, dikelompokkan berdasarkan metode
 pembayaran. Pembayaran adjustment dan refund tidak disertakan.
+
+### Produk terjual
+
+```http
+GET /api/store/product-sales?startDate=2026-11-01&endDate=2026-11-05
+Authorization: Bearer <access_token>
+```
+
+Scope: `store:product-sales:read`. Mengembalikan kuantitas dan subtotal
+penjualan per produk, termasuk ID menu Amphitheater, serta pilihan topping
+dan addon per varian. Baris produk custom dikembalikan dengan
+`recipeCostAvailable: false`; produk yang dibatalkan tidak dihitung.
 
 Kedua endpoint menerima `startDate` dan `endDate` dengan format `YYYY-MM-DD`.
 Jika tanggal tidak dikirim, laporan hanya mencakup hari ini. Jika hanya satu

@@ -20,6 +20,7 @@ import {
   listStoreInventory,
   listStoreRecipes,
   updateStoreIngredient,
+  updateStoreProductMapping,
   updateStoreRecipe
 } from '../controllers/storeInventoryIntegration.controller.js';
 import storeIntegrationAuth from '../middleware/storeIntegrationAuth.js';
@@ -35,6 +36,7 @@ const mappingAccess = verifyToken(['admin', 'superadmin']);
 router.post('/receivings', storeIntegrationAuth, ingestReceipt);
 router.post('/wastes', storeIntegrationAuth, ingestWaste);
 router.get('/store/inventory', storeIntegrationAuth, listStoreInventory);
+router.put('/store/product-mappings', storeIntegrationAuth, updateStoreProductMapping);
 router.post('/store/ingredients', storeIntegrationAuth, createStoreIngredient);
 router.put('/store/ingredients/:productId', storeIntegrationAuth, updateStoreIngredient);
 router.delete('/store/ingredients/:productId', storeIntegrationAuth, deleteStoreIngredient);

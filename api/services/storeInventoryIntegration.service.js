@@ -93,6 +93,14 @@ export async function getStoreInventory() {
       .lean(),
     Recipe.find().select('menuItemId').lean()
   ]);
+  const productMappings = await IntegrationMapping.find({
+    sourceSystem: 'BARAJA_STORE',
+    entityType: 'PRODUCT',
+    isActive: true
+  }).select('externalId internalId sourceUnit inventoryUnit conversionFactor').lean();
+  const storeProductMappingByIngredientId = new Map(
+    productMappings.map((mapping) => [idString(mapping.internalId), mapping])
+  );
 
   const productStocksById = new Map();
   for (const stock of productStocks) {
@@ -123,6 +131,11 @@ export async function getStoreInventory() {
   }
 
   return {
+    warehouses: activeWarehouses.map((warehouse) => ({
+      warehouse_id: warehouse._id.toString(),
+      name: warehouse.name,
+      code: warehouse.code
+    })),
     ingredients: products.map((product) => {
       const warehouses = productStocksById.get(product._id.toString()) || [];
       const existingWarehouseIds = new Set(
@@ -148,6 +161,12 @@ export async function getStoreInventory() {
         unit: product.unit,
         recipe_unit: product.recipeUnit || product.unit,
         recipe_conversion_factor: Number(product.recipeConversionFactor) || 1,
+        store_product_id: storeProductMappingByIngredientId.get(product._id.toString())?.externalId || null,
+        store_unit_name: storeProductMappingByIngredientId.get(product._id.toString())?.sourceUnit || null,
+        store_inventory_unit: storeProductMappingByIngredientId.get(product._id.toString())?.inventoryUnit || null,
+        store_unit_conversion_factor: Number(
+          storeProductMappingByIngredientId.get(product._id.toString())?.conversionFactor
+        ) || 1,
         current_stock: warehouses.reduce((sum, item) => sum + item.current_stock, 0),
         minimum_stock: warehouses.reduce((sum, item) => sum + item.minimum_stock, 0),
         warehouses
@@ -357,6 +376,15 @@ export async function getStoreRecipes() {
       .lean()
   ]);
 
+  const productMappings = await IntegrationMapping.find({
+    sourceSystem: 'BARAJA_STORE',
+    entityType: 'PRODUCT',
+    isActive: true
+  }).select('externalId internalId sourceUnit inventoryUnit conversionFactor').lean();
+  const storeProductMappingByIngredientId = new Map(
+    productMappings.map((mapping) => [idString(mapping.internalId), mapping])
+  );
+
   return {
     recipes,
     menus: menus.map((menu) => ({
@@ -374,37 +402,156 @@ export async function getStoreRecipes() {
       unit: product.unit,
       recipe_unit: product.recipeUnit || product.unit,
       recipe_conversion_factor: Number(product.recipeConversionFactor) || 1,
+      store_product_id: storeProductMappingByIngredientId.get(product._id.toString())?.externalId || null,
+      store_unit_name: storeProductMappingByIngredientId.get(product._id.toString())?.sourceUnit || null,
+      store_inventory_unit: storeProductMappingByIngredientId.get(product._id.toString())?.inventoryUnit || null,
+      store_unit_conversion_factor: Number(
+        storeProductMappingByIngredientId.get(product._id.toString())?.conversionFactor
+      ) || 1,
       category: product.category
     }))
   };
 }
 
-function validateBaseIngredients(baseIngredients) {
-  if (!Array.isArray(baseIngredients) || baseIngredients.length === 0) {
-    throw httpError(400, 'Resep harus memiliki minimal satu bahan.');
+export async function saveStoreProductMapping(input) {
+  const storeProductId = String(input?.store_product_id || '').trim();
+  const amphitheaterProductId = String(input?.amphitheater_product_id || '').trim();
+  const sourceUnit = String(input?.source_unit || '').trim();
+  const conversionFactor = Number(input?.conversion_factor ?? 1);
+  if (!storeProductId) {
+    throw httpError(400, 'Produk Baraja Store wajib dipilih.');
+  }
+  if (!Number.isFinite(conversionFactor) || conversionFactor <= 0) {
+    throw httpError(400, 'Faktor konversi satuan harus lebih besar dari nol.');
   }
 
-  const normalized = baseIngredients.map((ingredient) => {
+  const existing = await IntegrationMapping.findOne({
+    sourceSystem: 'BARAJA_STORE',
+    entityType: 'PRODUCT',
+    externalId: storeProductId
+  });
+  if (!amphitheaterProductId) {
+    if (existing?.isActive) {
+      existing.isActive = false;
+      await existing.save();
+    }
+    return {
+      store_product_id: storeProductId,
+      amphitheater_product_id: null
+    };
+  }
+
+  if (!mongoose.Types.ObjectId.isValid(amphitheaterProductId)) {
+    throw httpError(400, 'ID bahan baku Amphitheater tidak valid.');
+  }
+  if (!sourceUnit) {
+    throw httpError(400, 'Satuan produk Baraja Store wajib dipilih.');
+  }
+  const product = await Product.findById(amphitheaterProductId).select('_id name sku unit');
+  if (!product) {
+    throw httpError(404, 'Bahan baku Amphitheater tidak ditemukan.');
+  }
+
+  const conflictingMapping = await IntegrationMapping.findOne({
+    sourceSystem: 'BARAJA_STORE',
+    entityType: 'PRODUCT',
+    internalId: product._id,
+    isActive: true,
+    externalId: { $ne: storeProductId }
+  }).lean();
+  if (conflictingMapping) {
+    throw httpError(409, 'Bahan Amphitheater sudah dipetakan ke produk Store lain.');
+  }
+
+  const mapping = existing || new IntegrationMapping({
+    sourceSystem: 'BARAJA_STORE',
+    entityType: 'PRODUCT',
+    externalId: storeProductId
+  });
+  mapping.internalId = product._id;
+  mapping.sourceUnit = sourceUnit;
+  mapping.inventoryUnit = product.unit;
+  mapping.conversionFactor = conversionFactor;
+  mapping.isActive = true;
+  await mapping.save();
+
+  return {
+    store_product_id: storeProductId,
+    amphitheater_product_id: product._id.toString(),
+    name: product.name,
+    sku: product.sku
+  };
+}
+
+function validateIngredients(ingredients, { base = false } = {}) {
+  if (!Array.isArray(ingredients) || ingredients.length === 0) {
+    throw httpError(400, base
+      ? 'Resep harus memiliki minimal satu bahan.'
+      : 'Setiap opsi resep harus memiliki minimal satu bahan.');
+  }
+
+  const normalized = ingredients.map((ingredient) => {
     const productId = idString(ingredient?.productId);
     const quantity = Number(ingredient?.quantity);
     const unit = String(ingredient?.unit || '').trim();
     if (!mongoose.Types.ObjectId.isValid(productId) ||
         !Number.isFinite(quantity) || quantity <= 0 ||
-        !unit || typeof ingredient.isDefault !== 'boolean') {
-      throw httpError(400, 'Setiap bahan harus memiliki produk, jumlah, satuan, dan jenis yang valid.');
+        !unit || (base && typeof ingredient.isDefault !== 'boolean')) {
+      throw httpError(400, 'Setiap bahan harus memiliki produk, jumlah, dan satuan yang valid.');
     }
-    return { productId, quantity, unit, isDefault: ingredient.isDefault };
+    return {
+      productId,
+      quantity,
+      unit,
+      isDefault: base ? ingredient.isDefault : false
+    };
   });
 
-  if (!normalized.some((ingredient) => ingredient.isDefault)) {
+  if (base && !normalized.some((ingredient) => ingredient.isDefault)) {
     throw httpError(400, 'Pilih minimal satu bahan utama untuk menghitung stok menu.');
   }
   return normalized;
 }
 
-export async function saveStoreRecipe({ recipeId, menuItemId, baseIngredients }) {
-  const ingredients = validateBaseIngredients(baseIngredients);
-  const productIds = [...new Set(ingredients.map((ingredient) => ingredient.productId))];
+function validateRecipeOptions(options, type) {
+  if (options === undefined) return undefined;
+  if (!Array.isArray(options)) {
+    throw httpError(400, `Daftar opsi ${type} resep tidak valid.`);
+  }
+  const names = new Set();
+  return options.map((option) => {
+    const name = String(
+      (type === 'topping' ? option?.toppingName : option?.addonName) || ''
+    ).trim();
+    const label = type === 'addon' ? String(option?.optionLabel || '').trim() : '';
+    const key = type === 'addon' ? `${name.toLowerCase()}:${label.toLowerCase()}` : name.toLowerCase();
+    if (!name || (type === 'addon' && !label) || names.has(key)) {
+      throw httpError(400, `Nama ${type} dan label opsi wajib diisi dan tidak boleh duplikat.`);
+    }
+    names.add(key);
+    return {
+      ...(type === 'topping' ? { toppingName: name } : { addonName: name, optionLabel: label }),
+      ingredients: validateIngredients(option?.ingredients)
+    };
+  });
+}
+
+export async function saveStoreRecipe({
+  recipeId,
+  menuItemId,
+  baseIngredients,
+  toppingOptions,
+  addonOptions
+}) {
+  const ingredients = validateIngredients(baseIngredients, { base: true });
+  const toppings = validateRecipeOptions(toppingOptions, 'topping');
+  const addons = validateRecipeOptions(addonOptions, 'addon');
+  const allIngredients = [
+    ...ingredients,
+    ...(toppings || []).flatMap((option) => option.ingredients),
+    ...(addons || []).flatMap((option) => option.ingredients)
+  ];
+  const productIds = [...new Set(allIngredients.map((ingredient) => ingredient.productId))];
   const products = await Product.find({ _id: { $in: productIds } })
     .select('name sku unit recipeUnit recipeConversionFactor')
     .lean();
@@ -412,7 +559,7 @@ export async function saveStoreRecipe({ recipeId, menuItemId, baseIngredients })
   if (productById.size !== productIds.length) {
     throw httpError(422, 'Salah satu bahan tidak ditemukan di master Baraja Coffee.');
   }
-  for (const ingredient of ingredients) {
+  for (const ingredient of allIngredients) {
     const product = productById.get(ingredient.productId);
     const recipeUnit = String(product.recipeUnit || '').trim().toLowerCase();
     if (recipeUnit && recipeUnit !== ingredient.unit.trim().toLowerCase()) {
@@ -423,10 +570,19 @@ export async function saveStoreRecipe({ recipeId, menuItemId, baseIngredients })
     }
   }
 
-  const baseIngredientsWithSnapshot = ingredients.map((ingredient) => ({
+  const withProductSnapshots = (recipeIngredients) => recipeIngredients.map((ingredient) => ({
     ...ingredient,
     productName: productById.get(ingredient.productId).name,
     productSku: productById.get(ingredient.productId).sku
+  }));
+  const baseIngredientsWithSnapshot = withProductSnapshots(ingredients);
+  const toppingOptionsWithSnapshot = toppings?.map((option) => ({
+    ...option,
+    ingredients: withProductSnapshots(option.ingredients)
+  }));
+  const addonOptionsWithSnapshot = addons?.map((option) => ({
+    ...option,
+    ingredients: withProductSnapshots(option.ingredients)
   }));
 
   let recipe;
@@ -463,11 +619,19 @@ export async function saveStoreRecipe({ recipeId, menuItemId, baseIngredients })
 
   if (recipe) {
     recipe.baseIngredients = baseIngredientsWithSnapshot;
+    if (toppingOptionsWithSnapshot !== undefined) {
+      recipe.toppingOptions = toppingOptionsWithSnapshot;
+    }
+    if (addonOptionsWithSnapshot !== undefined) {
+      recipe.addonOptions = addonOptionsWithSnapshot;
+    }
     await recipe.save();
   } else {
     recipe = await Recipe.create({
       menuItemId: menuItem._id,
-      baseIngredients: baseIngredientsWithSnapshot
+      baseIngredients: baseIngredientsWithSnapshot,
+      toppingOptions: toppingOptionsWithSnapshot || [],
+      addonOptions: addonOptionsWithSnapshot || []
     });
   }
 

@@ -11,6 +11,7 @@ import {
   getStoreInventory,
   getStoreRecipes,
   saveStoreRecipe,
+  saveStoreProductMapping,
   updateStoreIngredient
 } from '../services/storeInventoryIntegration.service.js';
 
@@ -36,6 +37,11 @@ try {
   assert.equal(created.recipe_conversion_factor, 1);
 
   const inventory = await getStoreInventory();
+  assert.deepEqual(inventory.warehouses, [{
+    warehouse_id: warehouse._id.toString(),
+    name: warehouse.name,
+    code: warehouse.code
+  }]);
   const ingredient = inventory.ingredients.find(
     (item) => item.product_id === created.product_id
   );
@@ -53,6 +59,87 @@ try {
   assert.ok(recipeData.products.some(
     (product) => product.product_id === created.product_id
   ));
+  const storeProductId = new mongoose.Types.ObjectId().toString();
+  await saveStoreProductMapping({
+    store_product_id: storeProductId,
+    amphitheater_product_id: created.product_id,
+    source_unit: 'gram',
+    conversion_factor: 1000
+  });
+  const mappedInventory = await getStoreInventory();
+  assert.equal(
+    mappedInventory.ingredients.find((item) => item.product_id === created.product_id).store_product_id,
+    storeProductId
+  );
+  assert.equal(
+    mappedInventory.ingredients.find((item) => item.product_id === created.product_id).store_unit_conversion_factor,
+    1000
+  );
+  assert.equal(
+    mappedInventory.ingredients.find((item) => item.product_id === created.product_id).store_unit_name,
+    'gram'
+  );
+  assert.equal(
+    mappedInventory.ingredients.find((item) => item.product_id === created.product_id).store_inventory_unit,
+    'gram'
+  );
+  const mappedRecipes = await getStoreRecipes();
+  assert.equal(
+    mappedRecipes.products.find((product) => product.product_id === created.product_id).store_product_id,
+    storeProductId
+  );
+  await assert.rejects(
+    saveStoreProductMapping({
+      store_product_id: new mongoose.Types.ObjectId().toString(),
+      amphitheater_product_id: created.product_id,
+      source_unit: 'gram'
+    }),
+    (error) => error.statusCode === 409
+  );
+  await saveStoreProductMapping({
+    store_product_id: storeProductId,
+    amphitheater_product_id: ''
+  });
+  assert.equal(
+    (await getStoreInventory()).ingredients.find((item) => item.product_id === created.product_id).store_product_id,
+    null
+  );
+  const recipeProduct = await createStoreIngredient({
+    sku: 'STORE-TEST-RECIPE',
+    name: 'Recipe Ingredient',
+    category: 'food',
+    unit: 'gram'
+  });
+  await Recipe.create({
+    menuItemId: new mongoose.Types.ObjectId(),
+    baseIngredients: [{
+      productId: recipeProduct.product_id,
+      quantity: 1,
+      unit: 'gram',
+      isDefault: true
+    }],
+    toppingOptions: [{
+      toppingName: 'Oat',
+      ingredients: [{
+        productId: recipeProduct.product_id,
+        quantity: 0.25,
+        unit: 'gram'
+      }]
+    }],
+    addonOptions: [{
+      addonName: 'Size',
+      optionLabel: 'Large',
+      ingredients: [{
+        productId: recipeProduct.product_id,
+        quantity: 0.5,
+        unit: 'gram'
+      }]
+    }]
+  });
+  const recipeWithOptions = (await getStoreRecipes()).recipes[0];
+  assert.equal(recipeWithOptions.toppingOptions[0].toppingName, 'Oat');
+  assert.equal(recipeWithOptions.addonOptions[0].optionLabel, 'Large');
+  assert.equal(recipeWithOptions.toppingOptions[0].ingredients[0].productId.sku, recipeProduct.sku);
 
   const converted = await createStoreIngredient({
     sku: 'STORE-TEST-CHICKEN',

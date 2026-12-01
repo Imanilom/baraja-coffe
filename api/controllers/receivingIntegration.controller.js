@@ -127,7 +127,14 @@ export async function listMappings(req, res) {
 
 export async function upsertMapping(req, res) {
   try {
-    const { entityType, externalId, internalId, inventoryUnit, conversionFactor } = req.body || {};
+    const {
+      entityType,
+      externalId,
+      internalId,
+      sourceUnit,
+      inventoryUnit,
+      conversionFactor
+    } = req.body || {};
     if (!['PRODUCT', 'WAREHOUSE', 'SUPPLIER', 'UNIT'].includes(entityType) || !String(externalId || '').trim()) {
       return res.status(400).json({ success: false, message: 'Valid entityType and externalId are required' });
     }
@@ -144,13 +151,33 @@ export async function upsertMapping(req, res) {
     } else {
       if (!internalId) return res.status(400).json({ success: false, message: 'internalId is required' });
       const Model = entityType === 'PRODUCT' ? Product : entityType === 'WAREHOUSE' ? Warehouse : Supplier;
-      const target = await Model.findById(internalId).select('_id isActive');
+      const target = await Model.findById(internalId).select('_id isActive unit');
       if (!target || (entityType === 'WAREHOUSE' && !target.isActive)) {
         return res.status(422).json({ success: false, message: 'Mapped Amphitheater record is missing or inactive' });
+      }
+      if (entityType === 'PRODUCT' && inventoryUnit &&
+          String(inventoryUnit).trim().toLowerCase() !== String(target.unit || '').trim().toLowerCase()) {
+        return res.status(422).json({ success: false, message: 'Product inventoryUnit must match the Amphitheater product unit' });
       }
     }
 
     const externalKey = String(externalId).trim();
+    if (entityType === 'PRODUCT') {
+      const conflictingMapping = await IntegrationMapping.findOne({
+        sourceSystem: 'BARAJA_STORE',
+        entityType,
+        internalId,
+        isActive: true,
+        externalId: { $ne: externalKey }
+      }).lean();
+      if (conflictingMapping) {
+        return res.status(409).json({
+          success: false,
+          message: 'Amphitheater product is already mapped to another Store product'
+        });
+      }
+    }
+
     const mapping = await IntegrationMapping.findOne({
       sourceSystem: 'BARAJA_STORE',
       entityType,
@@ -161,6 +188,7 @@ export async function upsertMapping(req, res) {
       externalId: externalKey
     });
     mapping.internalId = entityType === 'UNIT' ? undefined : internalId;
+    mapping.sourceUnit = String(sourceUnit || '').trim();
     mapping.conversionFactor = factor;
     mapping.inventoryUnit = String(inventoryUnit || '').trim();
     mapping.isActive = true;

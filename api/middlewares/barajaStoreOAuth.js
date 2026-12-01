@@ -4,7 +4,11 @@ import jwt from 'jsonwebtoken';
 const TOKEN_ISSUER = 'baraja-store';
 const TOKEN_AUDIENCE = 'baraja-store-api';
 const ACCESS_TOKEN_TTL_SECONDS = 900;
-const ALLOWED_SCOPES = ['store:revenue:read', 'store:sales-income:read'];
+const ALLOWED_SCOPES = [
+  'store:revenue:read',
+  'store:sales-income:read',
+  'store:product-sales:read'
+];
 
 function getOAuthConfig() {
   const clientId = process.env.BARAJA_STORE_OAUTH_CLIENT_ID;

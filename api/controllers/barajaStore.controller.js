@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Order } from '../models/order.model.js';
 import Payment from '../models/Payment.model.js';
 
@@ -160,6 +161,7 @@ export async function getSalesIncome(req, res) {
           paymentCount: 1
         }
       }
+
     ]);
 
     return res.json({
@@ -176,5 +178,128 @@ export async function getSalesIncome(req, res) {
   } catch (error) {
     console.error('[Baraja Store] Failed to load sales income report:', error);
     return res.status(500).json({ success: false, message: 'Failed to load sales income report' });
+  }
+}
+
+export async function getProductSales(req, res) {
+  let dateRange;
+  try {
+    dateRange = getDateRange(req.query);
+  } catch (error) {
+    return sendDateRangeError(res, error);
+  }
+
+  const match = {
+    status: 'Completed',
+    createdAt: { $gte: dateRange.start, $lt: dateRange.endExclusive }
+  };
+  if (req.query.outlet) {
+    if (!mongoose.Types.ObjectId.isValid(req.query.outlet)) {
+      return res.status(400).json({ success: false, message: 'outlet must be a valid ID' });
+    }
+    match.outlet = new mongoose.Types.ObjectId(req.query.outlet);
+  }
+  if (req.query.excludeOrderType) {
+    match.orderType = { $ne: String(req.query.excludeOrderType) };
+  }
+
+  try {
+    const sales = await Order.aggregate([
+      { $match: match },
+      {
+        $project: {
+          allItems: {
+            $concatArrays: [
+              {
+                $map: {
+                  input: { $ifNull: ['$items', []] },
+                  as: 'item',
+                  in: {
+                    type: 'regular',
+                    menuItemId: '$$item.menuItem',
+                    name: {
+                      $ifNull: ['$$item.menuItemData.name', 'Produk tanpa nama']
+                    },
+                    category: { $ifNull: ['$$item.menuItemData.category', ''] },
+                    quantity: { $ifNull: ['$$item.quantity', 0] },
+                    subtotal: { $ifNull: ['$$item.subtotal', 0] },
+                    addons: { $ifNull: ['$$item.addons', []] },
+                    toppings: { $ifNull: ['$$item.toppings', []] },
+                    isCancelled: { $eq: ['$$item.isCancelled', true] }
+                  }
+                }
+              },
+              {
+                $map: {
+                  input: { $ifNull: ['$customAmountItems', []] },
+                  as: 'item',
+                  in: {
+                    type: 'custom',
+                    menuItemId: null,
+                    name: { $ifNull: ['$$item.name', 'Custom Item'] },
+                    category: 'Custom Items',
+                    quantity: 1,
+                    subtotal: { $ifNull: ['$$item.amount', 0] },
+                    addons: [],
+                    toppings: [],
+                    isCancelled: false
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      { $unwind: '$allItems' },
+      { $match: { 'allItems.isCancelled': false } },
+      {
+        $group: {
+          _id: {
+            menuItemId: '$allItems.menuItemId',
+            name: '$allItems.name',
+            category: '$allItems.category',
+            addons: '$allItems.addons',
+            toppings: '$allItems.toppings'
+          },
+          quantity: { $sum: '$allItems.quantity' },
+          subtotal: { $sum: '$allItems.subtotal' }
+        }
+      },
+      {
+        $project: {
+          _id: 0,
+          menuItemId: {
+            $cond: [
+              { $ifNull: ['$_id.menuItemId', false] },
+              { $toString: '$_id.menuItemId' },
+              null
+            ]
+          },
+          productName: '$_id.name',
+          category: '$_id.category',
+          quantity: 1,
+          subtotal: 1,
+          addons: '$_id.addons',
+          toppings: '$_id.toppings',
+          recipeCostAvailable: { $ne: ['$_id.menuItemId', null] }
+        }
+      },
+      { $sort: { productName: 1, menuItemId: 1 } }
+    ]);
+
+    return res.json({
+      success: true,
+      data: {
+        currency: 'IDR',
+        startDate: dateRange.startDate,
+        endDate: dateRange.endDate,
+        totalQuantity: sales.reduce((total, item) => total + item.quantity, 0),
+        totalSales: sales.reduce((total, item) => total + item.subtotal, 0),
+        products: sales
+      }
+    });
+  } catch (error) {
+    console.error('[Baraja Store] Failed to load product sales report:', error);
+    return res.status(500).json({ success: false, message: 'Failed to load product sales report' });
   }
 }
