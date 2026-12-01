@@ -19,6 +19,7 @@ import {
   deleteStoreIngredient,
   listStoreInventory,
   listStoreRecipes,
+  syncStoreProductIngredientFromStore,
   updateStoreIngredient,
   updateStoreProductMapping,
   updateStoreRecipe
@@ -37,6 +38,7 @@ router.post('/receivings', storeIntegrationAuth, ingestReceipt);
 router.post('/wastes', storeIntegrationAuth, ingestWaste);
 router.get('/store/inventory', storeIntegrationAuth, listStoreInventory);
 router.put('/store/product-mappings', storeIntegrationAuth, updateStoreProductMapping);
+router.post('/store/ingredients/sync-store-product', storeIntegrationAuth, syncStoreProductIngredientFromStore);
 router.post('/store/ingredients', storeIntegrationAuth, createStoreIngredient);
 router.put('/store/ingredients/:productId', storeIntegrationAuth, updateStoreIngredient);
 router.delete('/store/ingredients/:productId', storeIntegrationAuth, deleteStoreIngredient);

@@ -483,6 +483,96 @@ export async function saveStoreProductMapping(input) {
   };
 }
 
+export async function syncStoreProductIngredient(input) {
+  const storeProductId = String(input?.store_product_id || '').trim();
+  const fields = normalizeIngredientFields({
+    sku: input?.sku,
+    name: input?.name,
+    category: input?.category,
+    unit: input?.unit,
+    recipe_unit: input?.unit,
+    recipe_conversion_factor: 1
+  });
+  const sourceUnit = String(input?.source_unit || '').trim();
+  if (!storeProductId || !sourceUnit ||
+      normalizeUnit(sourceUnit) !== normalizeUnit(fields.unit)) {
+    throw httpError(400, 'ID produk Store dan satuan sumber yang sama dengan satuan bahan wajib diisi.');
+  }
+
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const existingMapping = await IntegrationMapping.findOne({
+        sourceSystem: 'BARAJA_STORE',
+        entityType: 'PRODUCT',
+        externalId: storeProductId
+      }).session(session);
+      if (existingMapping?.isActive) {
+        const mappedProduct = await Product.findById(existingMapping.internalId).session(session);
+        if (!mappedProduct) {
+          throw httpError(409, 'Pemetaan Store aktif mengarah ke bahan Amphitheater yang tidak ditemukan.');
+        }
+        result = {
+          product_id: mappedProduct._id.toString(),
+          name: mappedProduct.name,
+          sku: mappedProduct.sku,
+          created: false
+        };
+        return;
+      }
+
+      let product = await Product.findOne({ sku: fields.sku }).session(session);
+      let created = false;
+      if (product) {
+        if (normalizeUnit(product.unit) !== normalizeUnit(fields.unit)) {
+          throw httpError(
+            409,
+            `SKU ${fields.sku} sudah ada di Amphitheater dengan satuan ${product.unit}; pilih bahan tersebut dan atur konversinya.`
+          );
+        }
+      } else {
+        product = new Product(fields);
+        await product.save({ session });
+        created = true;
+      }
+
+      const conflictingMapping = await IntegrationMapping.findOne({
+        sourceSystem: 'BARAJA_STORE',
+        entityType: 'PRODUCT',
+        internalId: product._id,
+        isActive: true,
+        externalId: { $ne: storeProductId }
+      }).session(session);
+      if (conflictingMapping) {
+        throw httpError(409, 'Bahan Amphitheater sudah dipetakan ke produk Store lain.');
+      }
+
+      const mapping = existingMapping || new IntegrationMapping({
+        sourceSystem: 'BARAJA_STORE',
+        entityType: 'PRODUCT',
+        externalId: storeProductId
+      });
+      mapping.internalId = product._id;
+      mapping.sourceUnit = sourceUnit;
+      mapping.inventoryUnit = product.unit;
+      mapping.conversionFactor = 1;
+      mapping.isActive = true;
+      await mapping.save({ session });
+
+      result = {
+        product_id: product._id.toString(),
+        name: product.name,
+        sku: product.sku,
+        created
+      };
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
+}
+
 function validateIngredients(ingredients, { base = false } = {}) {
   if (!Array.isArray(ingredients) || ingredients.length === 0) {
     throw httpError(400, base

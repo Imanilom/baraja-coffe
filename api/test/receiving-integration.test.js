@@ -36,7 +36,8 @@ import {
 import {
   getStoreInventory,
   getStoreRecipes,
-  saveStoreRecipe
+  saveStoreRecipe,
+  syncStoreProductIngredient
 } from '../services/storeInventoryIntegration.service.js';
 
 const replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
@@ -115,6 +116,34 @@ try {
     inventoryUnit: 'gram',
     conversionFactor: 1000
   });
+  const syncedIngredient = await syncStoreProductIngredient({
+    store_product_id: 'STORE-PRODUCT-SYNC',
+    sku: 'STORE-SYNC-INGREDIENT',
+    name: 'Store Synced Ingredient',
+    category: 'food',
+    unit: 'kg',
+    source_unit: 'kg'
+  });
+  assert.equal(syncedIngredient.created, true);
+  const repeatedIngredientSync = await syncStoreProductIngredient({
+    store_product_id: 'STORE-PRODUCT-SYNC',
+    sku: 'STORE-SYNC-INGREDIENT',
+    name: 'Store Synced Ingredient',
+    category: 'food',
+    unit: 'kg',
+    source_unit: 'kg'
+  });
+  assert.equal(repeatedIngredientSync.created, false);
+  assert.equal(repeatedIngredientSync.product_id, syncedIngredient.product_id);
+  const syncedMapping = await IntegrationMapping.findOne({
+    sourceSystem: 'BARAJA_STORE',
+    entityType: 'PRODUCT',
+    externalId: 'STORE-PRODUCT-SYNC'
+  });
+  assert.equal(syncedMapping.internalId.toString(), syncedIngredient.product_id);
+  assert.equal(syncedMapping.sourceUnit, 'kg');
+  assert.equal(syncedMapping.inventoryUnit, 'kg');
+  assert.equal(syncedMapping.conversionFactor, 1);
   const imported = await ingestGoodsReceipt(payload);
   assert.equal(imported.duplicate, false);
   const duplicate = await ingestGoodsReceipt(payload);

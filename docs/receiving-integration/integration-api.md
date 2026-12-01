@@ -26,7 +26,7 @@ Amphitheater must connect to a MongoDB replica set or other transaction-capable 
 
 ## Mapping setup
 
-Store and Amphitheater keep separate product IDs. Map each Store purchasing item to its Amphitheater ingredient in the Store product editor; the mapping is stored in Amphitheater and is shared by receipt posting, recipe HPP, and stock opname. A Store product and an Amphitheater ingredient can each have only one active counterpart.
+Store and Amphitheater keep separate product IDs. Map each Store purchasing item to its Amphitheater ingredient in the Store product editor; the mapping is stored in Amphitheater and is shared by receipt posting, recipe HPP, and stock opname. A Store product and an Amphitheater ingredient can each have only one active counterpart. If the ingredient is missing, choose **Tambah bahan baru ke Baraja Coffee**; Store sends its SKU, name, and unit plus the selected Amphitheater category. Amphitheater creates the ingredient and its mapping in one transaction. Repeating the request returns the existing mapping rather than adding another ingredient. If that SKU already exists with a different unit, select the existing ingredient and configure its conversion instead.
 
 The Store backend saves mappings through the shared-secret integration endpoint:
 

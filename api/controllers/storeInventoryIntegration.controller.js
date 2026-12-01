@@ -5,6 +5,7 @@ import {
   getStoreRecipes,
   saveStoreRecipe,
   saveStoreProductMapping,
+  syncStoreProductIngredient,
   updateStoreIngredient as updateStoreIngredientRecord
 } from '../services/storeInventoryIntegration.service.js';
 
@@ -109,6 +110,21 @@ export async function updateStoreProductMapping(req, res) {
     return res.json({
       success: true,
       message: 'Pemetaan produk Store dan bahan Amphitheater berhasil diperbarui.',
+      data
+    });
+  } catch (error) {
+    return respondError(res, error);
+  }
+}
+
+export async function syncStoreProductIngredientFromStore(req, res) {
+  try {
+    const data = await syncStoreProductIngredient(req.body || {});
+    return res.status(data.created ? 201 : 200).json({
+      success: true,
+      message: data.created
+        ? 'Bahan Amphitheater baru dibuat dan dipetakan ke produk Store.'
+        : 'Produk Store dipetakan ke bahan Amphitheater yang sudah tersedia.',
       data
     });
   } catch (error) {
