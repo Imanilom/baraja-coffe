@@ -123,8 +123,8 @@ router.post('/btn-qris/callback-partner-id/generate', verifyToken(['admin', 'sup
 router.get('/btn-qris/callback-partner-id', requireBtnCallbackOAuth, getBtnCallbackPartnerId);
 router.post('/btn-qris/generate', generateBtnQris);
 router.post('/btn-qris/query', queryBtnPayment);
-router.post('/btn-qris/cancel', cancelBtnPayment);
-router.post('/btn-qris/refund', refundBtnPayment);
+router.post('/btn-qris/cancel', verifyToken(['admin', 'superadmin']), cancelBtnPayment);
+router.post('/btn-qris/refund', verifyToken(['admin', 'superadmin']), refundBtnPayment);
 
 // TODO: End route untuk melakukan charge from aplication
 

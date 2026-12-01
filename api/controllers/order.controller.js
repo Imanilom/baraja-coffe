@@ -31,6 +31,15 @@ import { Device } from '../models/Device.model.js';
 import { PrintLogger } from '../services/print-logger.service.js';
 import { generateCashierOrderId } from '../helpers/orderIdGenerator.js';
 import btnQrisService from '../services/btnQris.service.js';
+import { normalizeBtnPartnerReferenceNo } from '../utils/btnQrisReference.js';
+
+const generateQRIS = (partnerReferenceNo, amount) => {
+  const normalizedReference = normalizeBtnPartnerReferenceNo(partnerReferenceNo);
+  if (!normalizedReference) {
+    throw new Error('BTN QRIS partnerReferenceNo must contain at least one letter or digit');
+  }
+  return btnQrisService.generateQR(normalizedReference, amount);
+};
 
 const calculateTaxAndService = async (subtotal, outlet, isReservation, isOpenBill) => {
   try {
@@ -4779,7 +4788,7 @@ const processWebAppOrder = async ({
       } else if (['btn', 'bsi', 'bjb', 'mandiri'].includes(paymentMethod.toLowerCase()) ||
          (paymentMethod.toLowerCase() === 'qris' && ['btn', 'bsi', 'bjb', 'mandiri'].some(b => validatedPaymentDetails?.method_type?.toLowerCase() === b))) {
         const paymentCode = generateBtnPartnerReferenceNo();
-        const btnResponse = await btnQrisService.generateQR(paymentCode, Number(paymentAmount));
+        const btnResponse = await generateQRIS(paymentCode, Number(paymentAmount));
         if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
           throw new Error(btnResponse.responseMessage || 'BTN did not return a valid QR code');
         }
@@ -5747,7 +5756,7 @@ export const charge = async (req, res) => {
 
         let response;
         if (isBtnQrisRequest) {
-          const btnResponse = await btnQrisService.generateQR(payment_code, parseInt(newDownPaymentAmount));
+          const btnResponse = await generateQRIS(payment_code, parseInt(newDownPaymentAmount));
           if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
             return res.status(502).json({
               success: false,
@@ -5970,7 +5979,7 @@ export const charge = async (req, res) => {
 
         let response;
         if (isBtnQrisRequest) {
-          const btnResponse = await btnQrisService.generateQR(payment_code, parseInt(newFullPaymentAmount));
+          const btnResponse = await generateQRIS(payment_code, parseInt(newFullPaymentAmount));
           if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
             return res.status(502).json({
               success: false,
@@ -6226,7 +6235,7 @@ export const charge = async (req, res) => {
 
           if (isBtnQris) {
             try {
-              const btnResponse = await btnQrisService.generateQR(payment_code, parseInt(newAmountToPay));
+              const btnResponse = await generateQRIS(payment_code, parseInt(newAmountToPay));
               if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
                 throw new Error(btnResponse.responseMessage || 'BTN did not return a valid QR code');
               }
@@ -6613,7 +6622,7 @@ export const charge = async (req, res) => {
 
     if (isBtnQris) {
       try {
-        const btnResponse = await btnQrisService.generateQR(payment_code, parseInt(amount));
+        const btnResponse = await generateQRIS(payment_code, parseInt(amount));
         attemptedBtnReferenceNo = btnResponse.referenceNo;
         if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
           return res.status(502).json({

@@ -614,40 +614,71 @@ const autoActivateReservedOrders = async () => {
 const cleanupOrphanedPayments = async () => {
     try {
         log.info('Cleaning up orphaned payments...');
-
-        // Dapatkan semua order_id yang ada di collection Order
-        const existingOrderIds = await Order.distinct('order_id');
-
-        // Cari payment yang order_id-nya tidak ada di Order collection
-        const orphanedPayments = await Payment.find({
-            order_id: { $nin: existingOrderIds },
-            status: { $ne: 'orphaned' } // Skip yang sudah di-mark
-        }).lean();
-
-        if (orphanedPayments.length === 0) {
-            log.success(`No orphaned payments found`);
-            return { cleanedCount: 0 };
-        }
-
-        log.info(`Found ${orphanedPayments.length} orphaned payments`);
-
-        // Batch update
-        const result = await Payment.updateMany(
+        const protectedStatuses = [
+            'orphaned',
+            'settlement',
+            'paid',
+            'capture',
+            'success',
+            'Settlement',
+            'Paid',
+            'Capture',
+            'Success',
+            'SETTLEMENT',
+            'PAID',
+            'CAPTURE',
+            'SUCCESS'
+        ];
+        const BATCH_SIZE = 500;
+        const cursor = Payment.aggregate([
             {
-                order_id: { $nin: existingOrderIds },
-                status: { $ne: 'orphaned' }
+                $match: {
+                    order_id: { $exists: true, $nin: ['', null] },
+                    status: { $nin: protectedStatuses }
+                }
             },
             {
-                $set: {
-                    status: 'orphaned',
-                    notes: 'Order tidak ditemukan - payment di-mark as orphaned',
-                    orphanedAt: getWIBNow()
+                $lookup: {
+                    from: Order.collection.name,
+                    localField: 'order_id',
+                    foreignField: 'order_id',
+                    as: 'matchingOrders'
                 }
-            }
-        );
+            },
+            { $match: { matchingOrders: { $eq: [] } } },
+            { $project: { _id: 1 } }
+        ]).allowDiskUse(true).cursor({ batchSize: BATCH_SIZE });
 
-        log.success(`Marked ${result.modifiedCount} orphaned payments`);
-        return { cleanedCount: result.modifiedCount };
+        let batchIds = [];
+        let cleanedCount = 0;
+        const flushBatch = async () => {
+            if (batchIds.length === 0) return;
+            const result = await Payment.updateMany(
+                {
+                    _id: { $in: batchIds },
+                    status: { $nin: protectedStatuses },
+                    order_id: { $exists: true, $nin: ['', null] }
+                },
+                {
+                    $set: {
+                        status: 'orphaned',
+                        notes: 'Order tidak ditemukan - payment di-mark as orphaned',
+                        orphanedAt: getWIBNow()
+                    }
+                }
+            );
+            cleanedCount += result.modifiedCount;
+            batchIds = [];
+        };
+
+        for await (const payment of cursor) {
+            batchIds.push(payment._id);
+            if (batchIds.length >= BATCH_SIZE) await flushBatch();
+        }
+        await flushBatch();
+
+        log.success(`Marked ${cleanedCount} orphaned payments`);
+        return { cleanedCount };
 
     } catch (error) {
         log.error('Error in cleanupOrphanedPayments:', error.message);

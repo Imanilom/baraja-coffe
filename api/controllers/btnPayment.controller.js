@@ -3,6 +3,7 @@ import btnQrisService from '../services/btnQris.service.js';
 import { Order } from '../models/order.model.js';
 // import OrderWeb from '../models/OrderWeb.model.js'; // Model ini tidak ada
 import Payment from '../models/Payment.model.js';
+import { normalizeBtnPartnerReferenceNo } from '../utils/btnQrisReference.js';
 
 export const generateBtnCallbackPartnerId = async (req, res) => {
   let partnerId;
@@ -37,10 +38,26 @@ export const getBtnCallbackPartnerId = (req, res) => {
 
 export const generateBtnQris = async (req, res) => {
   try {
-    const { orderId, amount, isWebOrder, testMode } = req.body;
+    const { orderId, amount, testMode } = req.body;
 
     if (!orderId || !amount) {
       return res.status(400).json({ success: false, message: 'orderId and amount are required' });
+    }
+
+    let order;
+    if (testMode !== true) {
+      const OrderModel = Order;
+      const orderIdValue = String(orderId);
+      const orderFilter = /^[a-f\d]{24}$/i.test(orderIdValue)
+        ? { $or: [{ _id: orderIdValue }, { order_id: orderIdValue }] }
+        : { order_id: orderIdValue };
+      order = await OrderModel.findOne(orderFilter).select('_id order_id');
+      if (!order) {
+        return res.status(404).json({
+          success: false,
+          message: 'Order not found for BTN QRIS payment'
+        });
+      }
     }
 
     let partnerReferenceNo;
@@ -62,7 +79,13 @@ export const generateBtnQris = async (req, res) => {
       partnerReferenceNo = orderId;
     } else {
       // Convert orderId to string in case it's ObjectId
-      partnerReferenceNo = orderId.toString();
+      partnerReferenceNo = normalizeBtnPartnerReferenceNo(orderId);
+      if (!partnerReferenceNo) {
+        return res.status(400).json({
+          success: false,
+          message: 'orderId must contain at least one letter or digit'
+        });
+      }
     }
 
     // Call BTN Service to generate QR
@@ -93,9 +116,9 @@ export const generateBtnQris = async (req, res) => {
         });
       }
 
-      // Create Payment record
+      // Keep the internal order reference separate from BTN's sanitized partner reference.
       const payment = new Payment({
-        order_id: partnerReferenceNo,
+        order_id: order.order_id,
         payment_code: partnerReferenceNo,
         transaction_id: result.referenceNo,
         method: 'BTN_QRIS',
@@ -109,14 +132,19 @@ export const generateBtnQris = async (req, res) => {
       await payment.save();
 
       // Update the order with payment reference so we know it's pending BTN QRIS
-      // const OrderModel = isWebOrder ? OrderWeb : Order;
-      const OrderModel = Order; // Fallback ke Order karena OrderWeb tidak ditemukan
-      await OrderModel.findByIdAndUpdate(orderId, {
-        paymentStatus: 'pending',
-        paymentMethod: 'BTN_QRIS',
-        'paymentDetails.referenceNo': result.referenceNo,
-        'paymentDetails.qrContent': result.qrContent
-      });
+      await Order.findOneAndUpdate(
+        { _id: order._id },
+        {
+          $set: {
+            paymentStatus: 'pending',
+            paymentMethod: 'BTN_QRIS',
+            'paymentDetails.referenceNo': result.referenceNo,
+            'paymentDetails.qrContent': result.qrContent
+          },
+          $addToSet: { payment_ids: payment._id }
+        },
+        { new: true }
+      );
 
       return res.status(200).json({
         success: true,
@@ -157,7 +185,13 @@ export const queryBtnPayment = async (req, res) => {
       return res.status(400).json({ success: false, message: 'orderId is required' });
     }
 
-    const partnerReferenceNo = orderId.toString();
+    const partnerReferenceNo = normalizeBtnPartnerReferenceNo(orderId);
+    if (!partnerReferenceNo) {
+      return res.status(400).json({
+        success: false,
+        message: 'orderId must contain at least one letter or digit'
+      });
+    }
 
     const result = await btnQrisService.queryPayment(partnerReferenceNo, referenceNo);
 
@@ -198,8 +232,16 @@ export const cancelBtnPayment = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Missing required parameters' });
     }
 
+    const partnerReferenceNo = normalizeBtnPartnerReferenceNo(originalPartnerReferenceNo);
+    if (!partnerReferenceNo) {
+      return res.status(400).json({
+        success: false,
+        message: 'originalPartnerReferenceNo is invalid'
+      });
+    }
+
     const result = await btnQrisService.cancelPayment(
-      originalPartnerReferenceNo.toString(),
+      partnerReferenceNo,
       amount,
       reason,
       generateTime,
@@ -226,8 +268,16 @@ export const refundBtnPayment = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Missing required parameters' });
     }
 
+    const partnerReferenceNo = normalizeBtnPartnerReferenceNo(originalPartnerReferenceNo);
+    if (!partnerReferenceNo) {
+      return res.status(400).json({
+        success: false,
+        message: 'originalPartnerReferenceNo is invalid'
+      });
+    }
+
     const result = await btnQrisService.refundPayment(
-      originalPartnerReferenceNo.toString(),
+      partnerReferenceNo,
       partnerRefundNo.toString(),
       refundAmount,
       reason,

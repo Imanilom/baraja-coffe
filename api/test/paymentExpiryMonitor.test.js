@@ -9,7 +9,8 @@ const mongo = await MongoMemoryServer.create();
 await mongoose.connect(mongo.getUri());
 const {
   triggerOnProcessAutoComplete,
-  triggerWorkstationAutoComplete
+  triggerWorkstationAutoComplete,
+  triggerCleanupOrphanedPayments
 } = await import('../services/paymentExpiryMonitor.js');
 
 const addOrder = async ({
@@ -143,6 +144,32 @@ test('workstation timeout completes only paid non-open OnProcess/Waiting orders'
   }
   for (const id of [unpaidWaitingId, openBillId, pendingId]) {
     assert.notEqual((await Order.findById(id).lean()).status, 'Completed');
+  }
+});
+
+test('orphan cleanup batches missing orders without changing paid payments', async () => {
+  const validOrderId = 'CLEANUP-VALID-ORDER';
+  await addOrder({
+    orderId: validOrderId,
+    status: 'Completed',
+    createdAtWIB: new Date()
+  });
+  await addPayment(validOrderId, 'pending');
+  await addPayment('CLEANUP-ORPHAN-PENDING', 'pending');
+  const protectedStatuses = ['settlement', 'paid', 'capture', 'success', 'Settlement', 'PAID'];
+  for (const status of protectedStatuses) {
+    await addPayment(`CLEANUP-ORPHAN-${status}`, status);
+  }
+
+  const result = await triggerCleanupOrphanedPayments();
+  assert.equal(result.result.cleanedCount, 1);
+  assert.equal((await Payment.findOne({ order_id: validOrderId }).lean()).status, 'pending');
+  assert.equal((await Payment.findOne({ order_id: 'CLEANUP-ORPHAN-PENDING' }).lean()).status, 'orphaned');
+  for (const status of protectedStatuses) {
+    assert.equal(
+      (await Payment.findOne({ order_id: `CLEANUP-ORPHAN-${status}` }).lean()).status,
+      status
+    );
   }
 });
 
