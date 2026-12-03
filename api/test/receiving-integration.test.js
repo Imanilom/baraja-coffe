@@ -95,6 +95,20 @@ try {
         received_qty: 5,
         accepted_qty: 5,
         rejected_qty: 0
+      },
+      {
+        external_receipt_item_id: 'STORE-ITEM-BANANA',
+        external_product_id: 'STORE-PRODUCT-BANANA',
+        external_purchase_id: 'STORE-PURCHASE-1',
+        external_purchase_item_id: 'STORE-PURCHASE-ITEM-BANANA',
+        external_marketlist_item_id: 'STORE-ML-ITEM-BANANA',
+        external_unit_id: 'STORE-UNIT-IKAT',
+        source_unit: 'ikat',
+        purchased_qty: 1,
+        previously_received_qty: 0,
+        received_qty: 1,
+        accepted_qty: 1,
+        rejected_qty: 0
       }
     ]
   };
@@ -144,12 +158,46 @@ try {
   assert.equal(syncedMapping.sourceUnit, 'kg');
   assert.equal(syncedMapping.inventoryUnit, 'kg');
   assert.equal(syncedMapping.conversionFactor, 1);
+  const syncedBanana = await syncStoreProductIngredient({
+    store_product_id: 'STORE-PRODUCT-BANANA',
+    sku: 'STORE-SYNC-BANANA',
+    name: 'Pisang',
+    category: 'food',
+    source_unit: 'ikat',
+    inventory_unit: 'gram',
+    conversion_factor: 1000
+  });
+  assert.equal(syncedBanana.created, true);
+  assert.equal(syncedBanana.unit, 'gram');
+  const bananaProduct = await Product.findById(syncedBanana.product_id);
+  assert.equal(bananaProduct.unit, 'gram');
+  assert.equal(bananaProduct.recipeUnit, 'gram');
+  const bananaMapping = await IntegrationMapping.findOne({
+    sourceSystem: 'BARAJA_STORE',
+    entityType: 'PRODUCT',
+    externalId: 'STORE-PRODUCT-BANANA'
+  });
+  assert.equal(bananaMapping.sourceUnit, 'ikat');
+  assert.equal(bananaMapping.inventoryUnit, 'gram');
+  assert.equal(bananaMapping.conversionFactor, 1000);
+  await assert.rejects(
+    syncStoreProductIngredient({
+      store_product_id: 'STORE-PRODUCT-BAD-CONVERSION',
+      sku: 'STORE-BAD-CONVERSION',
+      name: 'Invalid Conversion',
+      category: 'food',
+      source_unit: 'ikat',
+      inventory_unit: 'gram',
+      conversion_factor: 0
+    }),
+    (error) => error.statusCode === 400
+  );
   const imported = await ingestGoodsReceipt(payload);
   assert.equal(imported.duplicate, false);
   const duplicate = await ingestGoodsReceipt(payload);
   assert.equal(duplicate.duplicate, true);
   assert.equal(duplicate.receipt._id.toString(), imported.receipt._id.toString());
-  assert.equal(await GoodsReceiptItem.countDocuments({ goodsReceiptId: imported.receipt._id }), 2);
+  assert.equal(await GoodsReceiptItem.countDocuments({ goodsReceiptId: imported.receipt._id }), 3);
 
   const conflictingPayload = { ...payload, notes: 'changed under same event ID' };
   await assert.rejects(
@@ -175,6 +223,14 @@ try {
       warehouse_id: warehouseB._id.toString(),
       conversion_factor: 1000,
       inventory_unit: 'gram'
+    },
+    {
+      item_id: (await GoodsReceiptItem.findOne({ 'source.externalReceiptItemId': 'STORE-ITEM-BANANA' }))._id.toString(),
+      accepted_qty: 1,
+      rejected_qty: 0,
+      warehouse_id: warehouseB._id.toString(),
+      conversion_factor: 1000,
+      inventory_unit: 'gram'
     }
   ], verifierId);
   await submitGoodsReceiptForApproval(imported.receipt._id, verifierId);
@@ -187,14 +243,23 @@ try {
 
   const stockA = await ProductStock.findOne({ productId: productA._id, warehouse: warehouseA._id });
   const stockB = await ProductStock.findOne({ productId: productB._id, warehouse: warehouseB._id });
+  const bananaReceiptStock = await ProductStock.findOne({
+    productId: bananaProduct._id,
+    warehouse: warehouseB._id
+  });
   assert.equal(stockA.currentStock, 7);
   assert.equal(stockB.currentStock, 5000);
-  assert.equal(await StockMovement.countDocuments({ referenceType: 'GoodsReceipt' }), 2);
+  assert.equal(bananaReceiptStock.currentStock, 1000);
+  assert.equal(await StockMovement.countDocuments({ referenceType: 'GoodsReceipt' }), 3);
   const movements = await StockMovement.find({ referenceType: 'GoodsReceipt' }).sort({ quantity: 1 });
-  assert.deepEqual(movements.map((movement) => movement.movementType), ['GOODS_RECEIPT', 'GOODS_RECEIPT']);
+  assert.deepEqual(movements.map((movement) => movement.movementType), [
+    'GOODS_RECEIPT',
+    'GOODS_RECEIPT',
+    'GOODS_RECEIPT'
+  ]);
 
   await postGoodsReceipt(imported.receipt._id, approverId);
-  assert.equal(await StockMovement.countDocuments({ referenceType: 'GoodsReceipt' }), 2, 'posting retries must not duplicate ledger entries');
+  assert.equal(await StockMovement.countDocuments({ referenceType: 'GoodsReceipt' }), 3, 'posting retries must not duplicate ledger entries');
   const detail = await getGoodsReceipt(imported.receipt._id);
   assert.equal(detail.status, 'posted');
   assert.ok(detail.items.every((item) => item.movementId));
@@ -343,6 +408,32 @@ try {
       }
     ]
   });
+  const bananaMenu = await MenuItem.create({
+    name: 'Banana Recipe Unit Test Menu',
+    price: 18000,
+    workstation: 'kitchen'
+  });
+  await ProductStock.create({
+    productId: bananaProduct._id,
+    warehouse: kitchenWarehouse._id,
+    currentStock: 1000
+  });
+  const bananaRecipeResult = await saveStoreRecipe({
+    menuItemId: bananaMenu._id.toString(),
+    baseIngredients: [{
+      productId: bananaProduct._id.toString(),
+      quantity: 250,
+      unit: 'gram',
+      isDefault: true
+    }]
+  });
+  assert.equal(bananaRecipeResult.recipe.baseIngredients[0].quantity, 250);
+  assert.equal(bananaRecipeResult.recipe.baseIngredients[0].unit, 'gram');
+  assert.equal(
+    await calculateMenuItemStockForWarehouse(bananaMenu._id, kitchenWarehouse._id),
+    4,
+    '1,000 converted grams must support four 250-gram recipe portions'
+  );
   assert.equal(
     await calculateMenuItemStockForWarehouse(stockMenu._id, kitchenWarehouse._id),
     2,

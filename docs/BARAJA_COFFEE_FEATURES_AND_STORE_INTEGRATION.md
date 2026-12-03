@@ -94,7 +94,8 @@ Endpoint developer/test yang masih dipasang tetap perlu dibatasi di deployment s
 - ID Store adalah `externalId`; ID Coffee adalah `internalId`. Mapping produk Coffee menghubungkan satu produk Store ke satu bahan Coffee aktif.
 - `sourceUnit` adalah satuan pembelian Store; `inventoryUnit` adalah satuan stok Coffee. `conversionFactor` adalah jumlah unit Coffee untuk satu unit Store.
 - Contoh: `1 pack Store = 250 gram Coffee`; receiving `4 pack` menambah `1.000 gram`. Faktor harus positif. Untuk konversi khusus, administrator mengisi faktor eksplisit.
-- Produk Store yang belum memiliki bahan Coffee dapat disinkronkan dari Store. Jika SKU telah ada dengan unit lain, pilih bahan yang cocok dan buat mapping konversi; hindari bahan duplikat.
+- Produk Store yang belum memiliki bahan Coffee dibuat melalui halaman konversi Store dengan memilih satuan stok/resep Coffee dan faktor pembelian-ke-stok. Contoh: `1 ikat pisang = 1.000 gram`; resep Coffee memakai bahan yang sama dalam gram, misalnya 250 gram per porsi.
+- Produk Store dan bahan Coffee yang sudah ada dapat dipetakan dari halaman konversi atau editor produk Store. Produk yang belum dipetakan tidak dibuat otomatis saat disimpan atau dipakai di resep, agar satuan inventori tidak ditentukan tanpa konfirmasi.
 
 Model mapping tersimpan di Coffee `IntegrationMapping` dengan `sourceSystem: BARAJA_STORE`, `entityType: PRODUCT`, Store product ID, Coffee product ID, source/inventory unit, dan conversion factor.
 

@@ -26,7 +26,24 @@ Amphitheater must connect to a MongoDB replica set or other transaction-capable 
 
 ## Mapping setup
 
-Store and Amphitheater keep separate product IDs. Map each Store purchasing item to its Amphitheater ingredient in the Store product editor; the mapping is stored in Amphitheater and is shared by receipt posting, recipe HPP, and stock opname. A Store product and an Amphitheater ingredient can each have only one active counterpart. If the ingredient is missing, choose **Tambah bahan baru ke Baraja Coffee**; Store sends its SKU, name, and unit plus the selected Amphitheater category. Amphitheater creates the ingredient and its mapping in one transaction. Repeating the request returns the existing mapping rather than adding another ingredient. If that SKU already exists with a different unit, select the existing ingredient and configure its conversion instead.
+Store and Amphitheater keep separate product IDs. Map each Store purchasing item to its Amphitheater ingredient from the Store conversion page; the mapping is stored in Amphitheater and is shared by receipt posting, recipe HPP, and stock opname. A Store product and an Amphitheater ingredient can each have only one active counterpart. When creating a new Amphitheater ingredient, Store supplies the selected inventory/recipe unit and conversion factor; the source unit is read from the Store product. Amphitheater creates the ingredient and its mapping in one transaction. Repeating the request returns the existing mapping rather than adding another ingredient. If that SKU already exists with a different unit, select the existing ingredient and configure its conversion instead.
+
+For example, a Store purchase unit `ikat` can map to Coffee inventory unit `gram` with a factor of `1000`. Receipt posting converts each accepted Store quantity to grams; a Coffee recipe can then consume `250 gram` per portion.
+
+The Store backend creates or maps new ingredients through the shared-secret integration endpoint:
+
+```http
+POST /api/integration/store/ingredients/sync-store-product
+```
+
+```json
+{
+  "store_product_id": "<Baraja-Store-Product-ObjectId>",
+  "category": "food",
+  "inventory_unit": "gram",
+  "conversion_factor": 1000
+}
+```
 
 The Store backend saves mappings through the shared-secret integration endpoint:
 

@@ -487,19 +487,24 @@ export async function saveStoreProductMapping(input) {
 
 export async function syncStoreProductIngredient(input) {
   const storeProductId = String(input?.store_product_id || '').trim();
+  const sourceUnit = String(input?.source_unit || '').trim();
+  const inventoryUnit = String(input?.inventory_unit || input?.unit || '').trim();
+  const conversionFactor = Number(input?.conversion_factor ?? 1);
+  if (!storeProductId || !sourceUnit || !inventoryUnit) {
+    throw httpError(400, 'ID produk Store, satuan sumber, dan satuan stok wajib diisi.');
+  }
+  if (!Number.isFinite(conversionFactor) || conversionFactor <= 0) {
+    throw httpError(400, 'Faktor konversi satuan harus lebih besar dari nol.');
+  }
+
   const fields = normalizeIngredientFields({
     sku: input?.sku,
     name: input?.name,
     category: input?.category,
-    unit: input?.unit,
-    recipe_unit: input?.unit,
+    unit: inventoryUnit,
+    recipe_unit: inventoryUnit,
     recipe_conversion_factor: 1
   });
-  const sourceUnit = String(input?.source_unit || '').trim();
-  if (!storeProductId || !sourceUnit ||
-      normalizeUnit(sourceUnit) !== normalizeUnit(fields.unit)) {
-    throw httpError(400, 'ID produk Store dan satuan sumber yang sama dengan satuan bahan wajib diisi.');
-  }
 
   const session = await mongoose.startSession();
   let result;
@@ -558,7 +563,7 @@ export async function syncStoreProductIngredient(input) {
       mapping.internalId = product._id;
       mapping.sourceUnit = sourceUnit;
       mapping.inventoryUnit = product.unit;
-      mapping.conversionFactor = 1;
+      mapping.conversionFactor = conversionFactor;
       mapping.isActive = true;
       await mapping.save({ session });
 
@@ -566,6 +571,10 @@ export async function syncStoreProductIngredient(input) {
         product_id: product._id.toString(),
         name: product.name,
         sku: product.sku,
+        unit: product.unit,
+        source_unit: sourceUnit,
+        inventory_unit: product.unit,
+        conversion_factor: conversionFactor,
         created
       };
     });
