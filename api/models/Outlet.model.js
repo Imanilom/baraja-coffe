@@ -1,5 +1,9 @@
 import mongoose from 'mongoose';
 
+const prepTrackingSchema = new mongoose.Schema({
+  enabled: { type: Boolean, default: false }
+}, { _id: false });
+
 const OutletSchema = new mongoose.Schema({
   name: { type: String, required: true },
   address: { type: String, required: true },
@@ -16,6 +20,10 @@ const OutletSchema = new mongoose.Schema({
   // ✅ Tambahan jam buka & tutup
   openTime: { type: String, required: true, default: '06:00' },  // format HH:mm
   closeTime: { type: String, required: true, default: '03:00' },
+  prepTracking: {
+    type: prepTrackingSchema,
+    default: () => ({})
+  },
 
 }, { timestamps: true });
 

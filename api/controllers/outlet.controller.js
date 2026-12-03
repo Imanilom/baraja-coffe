@@ -78,6 +78,23 @@ export const getAllOutlets = async (req, res) => {
   }
 };
 
+export const updatePrepTracking = async (req, res) => {
+  try {
+    if (typeof req.body.enabled !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'Nilai enabled harus boolean.' });
+    }
+    const outlet = await Outlet.findByIdAndUpdate(
+      req.params.id,
+      { $set: { 'prepTracking.enabled': req.body.enabled } },
+      { new: true, runValidators: true }
+    );
+    if (!outlet) return res.status(404).json({ success: false, message: 'Outlet tidak ditemukan.' });
+    return res.json({ success: true, data: outlet });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // ===============================
 // GET OUTLET BY ID
 // ===============================

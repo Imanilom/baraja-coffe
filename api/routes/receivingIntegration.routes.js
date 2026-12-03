@@ -24,6 +24,16 @@ import {
   updateStoreProductMapping,
   updateStoreRecipe
 } from '../controllers/storeInventoryIntegration.controller.js';
+import {
+  createPrepBatchForStore,
+  decidePrepBatchForStore,
+  getPrepBatches,
+  getPrepBatchLabelsForStore,
+  getPrepDefinitions,
+  getPrepWorkspace,
+  postPrepBatchForStore,
+  submitPrepBatchForStore
+} from '../controllers/storePrepIntegration.controller.js';
 import storeIntegrationAuth from '../middleware/storeIntegrationAuth.js';
 import { verifyToken } from '../utils/verifyUser.js';
 import { adjustProductStock } from '../controllers/ProductStock.controller.js';
@@ -46,6 +56,14 @@ router.get('/store/recipes', storeIntegrationAuth, listStoreRecipes);
 router.post('/store/recipes', storeIntegrationAuth, createStoreRecipe);
 router.put('/store/recipes/:recipeId', storeIntegrationAuth, updateStoreRecipe);
 router.put('/store/ingredients/:productId/stock', storeIntegrationAuth, adjustProductStock);
+router.get('/store/prep/workspace', storeIntegrationAuth, getPrepWorkspace);
+router.get('/store/prep/definitions', storeIntegrationAuth, getPrepDefinitions);
+router.get('/store/prep/batches', storeIntegrationAuth, getPrepBatches);
+router.post('/store/prep/batches', storeIntegrationAuth, createPrepBatchForStore);
+router.post('/store/prep/batches/:batchId/submit', storeIntegrationAuth, submitPrepBatchForStore);
+router.post('/store/prep/batches/:batchId/decision', storeIntegrationAuth, decidePrepBatchForStore);
+router.post('/store/prep/batches/:batchId/post', storeIntegrationAuth, postPrepBatchForStore);
+router.get('/store/prep/batches/:batchId/labels', storeIntegrationAuth, getPrepBatchLabelsForStore);
 router.get('/receivings', viewAccess, getReceipts);
 router.get('/receivings/:id', viewAccess, getReceipt);
 router.post('/receivings/:id/verify', receivingAccess, verifyReceipt);

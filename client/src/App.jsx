@@ -40,6 +40,7 @@ const OutStockManagement = lazy(() => import("./pages/inventory/out_stock"));
 const CreateOutStock = lazy(() => import("./pages/inventory/out_stock/create"));
 const StockCardManagement = lazy(() => import("./pages/inventory/stockcard"));
 const ReceivingIntegration = lazy(() => import("./pages/inventory/receivingIntegration"));
+const PrepTracking = lazy(() => import("./pages/inventory/prepTracking"));
 const ProductionStockManagement = lazy(() => import("./pages/inventory/production_stock"));
 const StockOpnameManagement = lazy(() => import("./pages/inventory/stock_opname"));
 const CreateStokOpname = lazy(() => import("./pages/inventory/stock_opname/create"));
@@ -290,6 +291,7 @@ export default function App() {
 
                   {/* Inventory */}
                   <Route path="inventory/receiving" element={<ReceivingIntegration />} />
+                  <Route path="inventory/prep-tracking" element={<PrepTracking />} />
                   <Route path="inventory/stockcard" element={<StockCardManagement />} />
                   <Route path="inventory/in" element={<CurrentStockManagement />} />
                   <Route path="inventory/cardoutlet" element={<OutletCardManagement />} />

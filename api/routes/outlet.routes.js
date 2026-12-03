@@ -6,6 +6,7 @@ import {
   updateOutlet,
   toggleOutletStatus,
   deleteOutlet,
+  updatePrepTracking,
   getOutletLocations,
   addOutletLocation,
   getNearbyOutlets
@@ -22,6 +23,7 @@ router.post('/', outletAccess, createOutlet);
 router.get('/', getAllOutlets);
 router.get('/:id', getOutletById);
 router.put('/:id', outletAccess, updateOutlet);
+router.patch('/:id/prep-tracking', verifyToken(['superadmin', 'admin']), updatePrepTracking);
 router.patch('/:id/toggle-status', outletAccess, toggleOutletStatus);
 router.delete('/:id', outletAccess, deleteOutlet);
 

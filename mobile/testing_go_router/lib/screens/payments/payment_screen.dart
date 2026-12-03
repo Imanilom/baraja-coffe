@@ -14,14 +14,15 @@ import 'package:kasirbaraja/providers/orders/order_history_provider.dart';
 import 'package:kasirbaraja/providers/printer_providers/printer_provider.dart';
 import 'package:kasirbaraja/repositories/menu_item_repository.dart';
 import 'package:kasirbaraja/utils/format_rupiah.dart';
+import 'package:kasirbaraja/configs/app_config.dart';
 import 'package:kasirbaraja/services/order_service.dart'; // ✅ NEW
 import 'package:kasirbaraja/providers/orders/pending_order_provider.dart'; // ✅ NEW
 import 'package:kasirbaraja/providers/order_detail_providers/pending_order_detail_provider.dart';
 import 'package:kasirbaraja/services/printer_service.dart';
 import 'package:kasirbaraja/providers/orders/saved_order_provider.dart'; // ✅ NEW
 import 'package:kasirbaraja/services/customer_display_service.dart'; // ✅ NEW QRIS
+import 'package:kasirbaraja/services/hive_service.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO; // ✅ NEW QRIS
-import 'package:kasirbaraja/utils/app_config.dart'; // ✅ NEW QRIS
 
 // ✅ NEW: Import UUID
 
@@ -531,10 +532,14 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     required VoidCallback onSuccessAction,
   }) async {
     String? qrisString;
+    num? qrisAmount;
     final payments = responseData['payments'] as List<dynamic>?;
     if (payments != null) {
       for (var p in payments) {
         if (p['method'] == 'QRIS' || p['method'] == 'BTN_QRIS') {
+          final amount = p['amount'];
+          qrisAmount =
+              amount is num ? amount : num.tryParse(amount?.toString() ?? '');
           qrisString =
               p['qr_string'] ??
               (p['raw_response'] != null
@@ -549,6 +554,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final payment = responseData['payment'];
       if (payment != null &&
           (payment['method'] == 'QRIS' || payment['method'] == 'BTN_QRIS')) {
+        final amount = payment['amount'];
+        qrisAmount =
+            amount is num ? amount : num.tryParse(amount?.toString() ?? '');
         qrisString =
             payment['qr_string'] ??
             (payment['raw_response'] != null
@@ -559,7 +567,20 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
     if (qrisString != null) {
       try {
-        await CustomerDisplayService().showQris(qrisString);
+        final device = await HiveService.getDevice();
+        final orderId = finalOrder.orderId;
+        if (orderId == null || orderId.isEmpty) {
+          throw StateError('Order ID tidak tersedia untuk menampilkan QRIS.');
+        }
+        final displayed = await CustomerDisplayService().showQris(
+          deviceId: device?.deviceId ?? device?.id ?? 'kasir-1',
+          qrString: qrisString,
+          amount: qrisAmount ?? finalOrder.grandTotal,
+          orderId: orderId,
+        );
+        if (!displayed) {
+          debugPrint('Customer display gagal menampilkan QRIS.');
+        }
       } catch (e) {
         debugPrint('CustomerDisplayService error: $e');
       }
@@ -611,11 +632,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   }
 
   Future<void> _finishOrderToBackend() async {
+    if (_submitStatus == SubmitStatus.submitting) return;
+
     final sw = Stopwatch()..start();
 
     // ✅ NEW: Verify items haven't been deleted during payment screen (FIX #4)
     if (!_verifyOrderItemsNotModified()) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -634,7 +657,6 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       barrierDismissible: false,
       builder: (context) => const Center(child: CircularProgressIndicator()),
     );
-    if (_submitStatus == SubmitStatus.submitting) return;
 
     setState(() {
       _submitStatus = SubmitStatus.submitting;
@@ -654,7 +676,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         debugPrint('submitOrder took: ${sw.elapsedMilliseconds}ms');
 
         debugPrint('result submitOrder: $result');
-        if (result != null && result.isNotEmpty && context.mounted) {
+        if (result != null && result.isNotEmpty && mounted) {
           setState(() {
             _submitStatus = SubmitStatus.success;
           });
@@ -698,7 +720,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       }
     } on DioException catch (e) {
       // ERROR dari backend / jaringan
-      if (mounted) Navigator.pop(context);
+      if (!mounted) return;
+      Navigator.pop(context);
       final msg = _mapDioErrorToMessage(e);
       _showSubmitFailedDialog(msg);
       setState(() {
@@ -707,7 +730,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       });
     } catch (e) {
       //pop context
-      if (mounted) Navigator.pop(context);
+      if (!mounted) return;
+      Navigator.pop(context);
       _showSubmitFailedDialog('Terjadi kesalahan tak terduga: $e');
       setState(() {
         _submitStatus = SubmitStatus.failed;

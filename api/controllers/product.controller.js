@@ -39,7 +39,17 @@ export const createProduct = async (req, res) => {
     const productsToInsert = [];
 
     for (const input of productsInput) {
-      const { sku, barcode, name, category, unit, suppliers, minimumrequest, limitperrequest } = input;
+      const {
+        sku,
+        barcode,
+        name,
+        category,
+        unit,
+        suppliers,
+        minimumrequest,
+        limitperrequest,
+        trackingMode = 'NONE'
+      } = input;
 
       if (!sku || !name || !category || !unit) {
         return res.status(400).json({ message: 'SKU, Nama, Kategori, dan Satuan wajib diisi untuk setiap produk.' });
@@ -56,6 +66,7 @@ export const createProduct = async (req, res) => {
         name: name.trim(),
         category,
         unit: unit.trim(),
+        trackingMode,
         minimumrequest: minimumrequest ?? 1,
         limitperrequest: limitperrequest ?? 1,
         suppliers: supplierData
@@ -128,7 +139,17 @@ export const updateProduct = async (req, res) => {
   }
 
   try {
-    const { sku, barcode, name, category, unit, suppliers, minimumrequest, limitperrequest } = req.body;
+    const {
+      sku,
+      barcode,
+      name,
+      category,
+      unit,
+      suppliers,
+      minimumrequest,
+      limitperrequest,
+      trackingMode
+    } = req.body;
 
     const product = await Product.findById(req.params.id);
     if (!product) return res.status(404).json({ message: 'Produk tidak ditemukan' });
@@ -138,6 +159,7 @@ export const updateProduct = async (req, res) => {
     if (name) product.name = name.trim();
     if (category) product.category = category;
     if (unit) product.unit = unit.trim();
+    if (trackingMode !== undefined) product.trackingMode = trackingMode;
     if (minimumrequest !== undefined) product.minimumrequest = minimumrequest;
     if (limitperrequest !== undefined) product.limitperrequest = limitperrequest;
 

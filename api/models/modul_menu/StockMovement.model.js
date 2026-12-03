@@ -8,7 +8,20 @@ const stockMovementSchema = new mongoose.Schema({
   quantity: { type: Number, required: true, min: 0 },
   type: { type: String, enum: ['in', 'out', 'adjustment'], required: true },
   referenceId: { type: mongoose.Schema.Types.ObjectId, required: true },
-  referenceType: { type: String, enum: ['MarketList', 'Request', 'Adjustment', 'GoodsReceipt'], required: true },
+  referenceType: {
+    type: String,
+    enum: [
+      'MarketList',
+      'Request',
+      'Adjustment',
+      'GoodsReceipt',
+      'PrepBatch',
+      'PrepUnit',
+      'Order',
+      'InventoryLot'
+    ],
+    required: true
+  },
   movementType: {
     type: String,
     enum: [
@@ -19,6 +32,11 @@ const stockMovementSchema = new mongoose.Schema({
       'PRODUCTION_IN',
       'PRODUCTION_OUT',
       'POS_CONSUMPTION',
+      'SALE_PREP_CONSUMPTION',
+      'PREP_WASTE',
+      'PREP_EXPIRED',
+      'PREP_VOID',
+      'SALE_OVERRIDE_NO_LABEL',
       'WASTE',
       'STOCK_ADJUSTMENT',
       'REVERSAL'
@@ -31,8 +49,16 @@ const stockMovementSchema = new mongoose.Schema({
     sourceId: { type: mongoose.Schema.Types.ObjectId },
     sourceItemId: { type: mongoose.Schema.Types.ObjectId },
     externalReceiptId: { type: String },
-    externalWasteId: { type: String }
+    externalWasteId: { type: String },
+    inventoryLotId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLot' },
+    prepBatchId: { type: mongoose.Schema.Types.ObjectId, ref: 'PrepBatch' },
+    prepUnitId: { type: mongoose.Schema.Types.ObjectId, ref: 'PrepUnit' },
+    orderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
+    orderItemId: { type: mongoose.Schema.Types.ObjectId }
   },
+  reason: { type: String, trim: true, default: '' },
+  idempotencyKey: { type: String, trim: true },
+  deviceId: { type: String, trim: true },
   balanceBefore: { type: Number, min: 0 },
   balanceAfter: { type: Number, min: 0 },
   notes: String,
@@ -44,6 +70,10 @@ stockMovementSchema.index({ productId: 1 });
 stockMovementSchema.index({ referenceId: 1, referenceType: 1 });
 stockMovementSchema.index({ date: -1 });
 stockMovementSchema.index({ productStockId: 1 });
+stockMovementSchema.index(
+  { idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } }
+);
 stockMovementSchema.index(
   {
     'reference.sourceType': 1,

@@ -15,6 +15,15 @@ const productStockSchema = new mongoose.Schema({
   quantity: { type: Number, required: true },
   type: { type: String, enum: ['in','out','adjustment','transfer'], required: true },
   referenceId: { type: mongoose.Schema.Types.ObjectId, default: null },
+  referenceType: { type: String, default: '' },
+  movementType: { type: String, default: '' },
+  reason: { type: String, trim: true, default: '' },
+  idempotencyKey: { type: String, trim: true, default: '' },
+  menuItemId: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem', default: null },
+  orderItemId: { type: mongoose.Schema.Types.ObjectId, default: null },
+  prepBatchId: { type: mongoose.Schema.Types.ObjectId, ref: 'PrepBatch', default: null },
+  prepUnitId: { type: mongoose.Schema.Types.ObjectId, ref: 'PrepUnit', default: null },
+  inventoryLotId: { type: mongoose.Schema.Types.ObjectId, ref: 'InventoryLot', default: null },
   notes: String,
   sourceWarehouse: { type: mongoose.Schema.Types.ObjectId, ref: 'Warehouse' },     // untuk out/transfer
   destinationWarehouse: { type: mongoose.Schema.Types.ObjectId, ref: 'Warehouse' },// untuk in/transfer

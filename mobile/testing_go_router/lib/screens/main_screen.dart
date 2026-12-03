@@ -249,6 +249,16 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                     },
                     count: _getOnlineOrderCount(ref),
                   ),
+                  _buildDrawerItem(
+                    context: context,
+                    ref: ref,
+                    icon: Icons.qr_code_scanner,
+                    title: 'Prep Stock Scanner',
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.pushNamed('prep-stock-scan');
+                    },
+                  ),
                   // _buildDrawerItem(
                   //   context: context,
                   //   ref: ref,

@@ -33,6 +33,15 @@ const RoleSchema = new mongoose.Schema({
         'manage_expenses',
         'manage_events',
         'view_audit_logs',
+        'prep.create',
+        'prep.approve',
+        'prep.print',
+        'prep.reprint',
+        'prep.void',
+        'prep.consume',
+        'prep.override',
+        'prep.opname',
+        'prep.report',
         'superadmin'
       ]
     }

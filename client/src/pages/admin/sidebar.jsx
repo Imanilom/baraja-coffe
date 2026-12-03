@@ -110,6 +110,14 @@ const Sidebar = ({ isSidebarOpen }) => {
         icon: 'PackageCheck'
       });
     }
+    if (!Object.values(sections).flat().some(menu => menu.path === '/admin/inventory/prep-tracking')) {
+      if (!sections.Inventory) sections.Inventory = [];
+      sections.Inventory.push({
+        name: 'Prep Batch & Stock QR',
+        path: '/admin/inventory/prep-tracking',
+        icon: 'ScanLine'
+      });
+    }
 
     // Ensure 'Sistem & Promo' has 'Pengaturan Integration & Keys' and 'Metode Pembayaran'
     if (!sections['Sistem & Promo']) {

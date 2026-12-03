@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import ProductStock from '../../models/modul_menu/ProductStock.model.js';
 import Recipe from '../../models/modul_menu/Recipe.model.js';
 import Warehouse from '../../models/modul_market/Warehouse.model.js';
+import { Outlet } from '../../models/Outlet.model.js';
 import MenuStock from '../../models/modul_menu/MenuStock.model.js';
 import { MenuItem } from '../../models/MenuItem.model.js';
 import Product from '../../models/modul_market/Product.model.js';
@@ -13,7 +14,7 @@ import { expandRecipeIngredients } from '../../utils/recipeMixIngredients.js';
 /**
  * UPDATE INVENTORY HANDLER - ENHANCED VERSION WITH ATOMIC LOCK
  */
-export async function updateInventoryHandler({ orderId, items, handledBy }) {
+export async function updateInventoryHandler({ orderId, items, handledBy, outletId }) {
   console.log(`🔄 [ORDER: ${orderId}] Memulai update inventory untuk ${items.length} item`);
 
   // ✅ IMPLEMENTASI ATOMIC LOCK UNTUK INVENTORY UPDATE
@@ -45,6 +46,10 @@ export async function updateInventoryHandler({ orderId, items, handledBy }) {
         // Cari ID gudang pusat
         const centralWarehouse = await Warehouse.findOne({ code: 'gudang-pusat' }).session(session);
         const centralWarehouseId = centralWarehouse?._id;
+        const outlet = outletId && mongoose.Types.ObjectId.isValid(outletId)
+          ? await Outlet.findById(outletId).select('prepTracking.enabled').session(session)
+          : null;
+        const prepTrackingEnabled = outlet?.prepTracking?.enabled === true;
 
         if (!centralWarehouseId) {
           console.warn('⚠️ Gudang pusat tidak ditemukan, menggunakan fallback logic');
@@ -80,7 +85,7 @@ export async function updateInventoryHandler({ orderId, items, handledBy }) {
             }),
 
           Product.find({})
-            .select('name _id sku')
+            .select('name _id sku trackingMode')
             .session(session)
             .catch(error => {
               console.warn('⚠️ Error fetching products:', error.message);
@@ -104,7 +109,8 @@ export async function updateInventoryHandler({ orderId, items, handledBy }) {
           if (product && product._id) {
             productMap.set(product._id.toString(), {
               name: product.name || 'Unknown Product',
-              sku: product.sku || 'N/A'
+              sku: product.sku || 'N/A',
+              trackingMode: product.trackingMode || 'NONE'
             });
           }
         });
@@ -188,6 +194,16 @@ export async function updateInventoryHandler({ orderId, items, handledBy }) {
                 allocated: 0,
                 required: totalRequired,
                 note: 'NO_STOCK_NEEDED'
+              };
+            }
+
+            if (prepTrackingEnabled && productInfo?.trackingMode === 'UNIT') {
+              return {
+                success: true,
+                allocated: 0,
+                required: totalRequired,
+                remaining: totalRequired,
+                note: 'PREP_UNIT_SCAN_MANAGED'
               };
             }
 

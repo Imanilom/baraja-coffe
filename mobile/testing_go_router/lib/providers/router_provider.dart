@@ -17,6 +17,7 @@ import 'package:kasirbaraja/screens/settings/setting_screen.dart';
 import 'package:kasirbaraja/screens/settings/widgets/detail_printer_screen.dart';
 import 'package:kasirbaraja/screens/settings/widgets/scan_network_printer_screen.dart';
 import 'package:kasirbaraja/screens/settings/widgets/scan_printer_screen.dart';
+import 'package:kasirbaraja/screens/inventory/prep_unit_scanner_screen.dart';
 import 'package:kasirbaraja/screens/orders/online_orders/widgets/payment_process_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/boarding/splash_screen.dart';
@@ -147,6 +148,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                 );
               },
             ),
+      ),
+      GoRoute(
+        name: 'prep-stock-scan',
+        path: '/prep-stock-scan',
+        pageBuilder:
+            (context, state) =>
+                const MaterialPage(child: PrepUnitScannerScreen()),
       ),
       GoRoute(
         name: 'settings',

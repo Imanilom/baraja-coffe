@@ -53,6 +53,12 @@ const productSchema = new mongoose.Schema({
     min: 0.000000001,
     default: 1
   },
+  trackingMode: {
+    type: String,
+    enum: ['NONE', 'BATCH', 'UNIT'],
+    default: 'NONE',
+    required: true
+  },
   minimumrequest: {
     type: Number,
     default: 1,
