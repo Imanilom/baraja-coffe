@@ -360,10 +360,11 @@ export async function deleteStoreIngredient(productId) {
 }
 
 export async function getStoreRecipes() {
-  const [recipes, menus, products] = await Promise.all([
+  const [recipes, menus, products, mixes] = await Promise.all([
     Recipe.find()
       .populate('menuItemId', 'name price workstation isActive availableStock')
       .populate('baseIngredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
+      .populate('mixIngredients.mixId', 'name outputQuantity outputUnit isDraft')
       .populate('toppingOptions.ingredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
       .populate('addonOptions.ingredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
       .sort({ createdAt: -1 })
@@ -375,6 +376,10 @@ export async function getStoreRecipes() {
     Product.find()
       .select('name sku unit category recipeUnit recipeConversionFactor')
       .sort({ name: 1 })
+      .lean(),
+    RecipeMix.find()
+      .sort({ name: 1 })
+      .populate('ingredients.productId', 'name sku unit recipeUnit recipeConversionFactor')
       .lean()
   ]);
 
@@ -389,6 +394,7 @@ export async function getStoreRecipes() {
 
   return {
     recipes,
+    mixes,
     menus: menus.map((menu) => ({
       menu_item_id: menu._id.toString(),
       name: menu.name,
@@ -584,8 +590,179 @@ export async function syncStoreProductIngredient(input) {
   }
 }
 
-function validateIngredients(ingredients, { base = false } = {}) {
-  if (!Array.isArray(ingredients) || ingredients.length === 0) {
+function recipeMixNameKey(name) {
+  return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+async function normalizeStoreRecipeMixPayload(input, session) {
+  const name = String(input?.name || '').trim();
+  if (!name) throw httpError(400, 'Nama bumbu campuran wajib diisi.');
+
+  const outputQuantity = input.outputQuantity === '' || input.outputQuantity == null
+    ? null
+    : Number(input.outputQuantity);
+  if (outputQuantity !== null && (!Number.isFinite(outputQuantity) || outputQuantity < 0)) {
+    throw httpError(400, 'Hasil batch harus berupa angka nol atau lebih.');
+  }
+  const outputUnit = String(input.outputUnit || '').trim();
+  const sourceIngredients = Array.isArray(input.ingredients) ? input.ingredients : [];
+  const draftErrors = [];
+  if (!(outputQuantity > 0)) draftErrors.push('Hasil batch belum diisi');
+  if (!outputUnit) draftErrors.push('Satuan hasil batch belum diisi');
+  if (!sourceIngredients.length) draftErrors.push('Tambahkan minimal satu bahan');
+
+  const productIds = [...new Set(sourceIngredients
+    .map((ingredient) => String(ingredient.productId || '').trim())
+    .filter(Boolean))];
+  if (productIds.some((id) => !mongoose.Types.ObjectId.isValid(id))) {
+    throw httpError(400, 'ID bahan baku tidak valid.');
+  }
+
+  let productQuery = Product.find({ _id: { $in: productIds } })
+    .select('name sku unit recipeUnit');
+  if (session) productQuery = productQuery.session(session);
+  const products = await productQuery;
+  const productsById = new Map(products.map((product) => [product._id.toString(), product]));
+
+  const ingredients = sourceIngredients.map((ingredient) => {
+    const productId = String(ingredient.productId || '').trim();
+    const product = productId ? productsById.get(productId) : null;
+    if (productId && !product) throw httpError(404, 'Bahan baku tidak ditemukan.');
+
+    const quantity = ingredient.quantity === '' || ingredient.quantity == null
+      ? null
+      : Number(ingredient.quantity);
+    if (quantity !== null && (!Number.isFinite(quantity) || quantity < 0)) {
+      throw httpError(400, 'Takaran bahan harus berupa angka nol atau lebih.');
+    }
+
+    const unit = String(ingredient.unit || product?.recipeUnit || product?.unit || '').trim();
+    const supportedUnits = [product?.recipeUnit, product?.unit]
+      .filter(Boolean)
+      .map((supportedUnit) => supportedUnit.trim().toLowerCase());
+    if (!product) draftErrors.push(`Pilih bahan baku untuk ${ingredient.productName || 'baris bahan'}`);
+    if (!(quantity > 0)) {
+      draftErrors.push(`Takaran ${product?.name || ingredient.productName || 'bahan'} belum diisi`);
+    }
+    if (!unit) draftErrors.push(`Satuan ${product?.name || ingredient.productName || 'bahan'} belum diisi`);
+    if (product && unit && !supportedUnits.includes(unit.toLowerCase())) {
+      draftErrors.push(
+        `Satuan ${unit} untuk ${product.name} belum dikonversi. Atur satuan resep bahan terlebih dahulu.`
+      );
+    }
+
+    return {
+      productId: product?._id || null,
+      productName: product?.name || String(ingredient.productName || '').trim(),
+      productSku: product?.sku || String(ingredient.productSku || '').trim(),
+      quantity,
+      unit
+    };
+  });
+
+  return {
+    name,
+    nameKey: recipeMixNameKey(name),
+    outputQuantity,
+    outputUnit,
+    ingredients,
+    draftErrors: [...new Set(draftErrors)],
+    isDraft: draftErrors.length > 0
+  };
+}
+
+export async function createStoreRecipeMix(input) {
+  const session = await mongoose.startSession();
+  let mix;
+  try {
+    await session.withTransaction(async () => {
+      const fields = await normalizeStoreRecipeMixPayload(input, session);
+      if (await RecipeMix.findOne({ nameKey: fields.nameKey }).session(session)) {
+        throw httpError(409, 'Nama bumbu campuran sudah digunakan.');
+      }
+      [mix] = await RecipeMix.create([fields], { session });
+    });
+    return mix.toObject();
+  } finally {
+    await session.endSession();
+  }
+}
+
+export async function updateStoreRecipeMix(mixId, input) {
+  if (!mongoose.Types.ObjectId.isValid(mixId)) {
+    throw httpError(400, 'ID bumbu campuran tidak valid.');
+  }
+
+  const session = await mongoose.startSession();
+  let mix;
+  let linkedMenuItemIds = [];
+  try {
+    await session.withTransaction(async () => {
+      mix = await RecipeMix.findById(mixId).session(session);
+      if (!mix) throw httpError(404, 'Bumbu campuran tidak ditemukan.');
+
+      const fields = await normalizeStoreRecipeMixPayload(input, session);
+      if (await RecipeMix.findOne({
+        nameKey: fields.nameKey,
+        _id: { $ne: mix._id }
+      }).session(session)) {
+        throw httpError(409, 'Nama bumbu campuran sudah digunakan.');
+      }
+
+      Object.assign(mix, fields);
+      await mix.save({ session });
+
+      const linkedRecipes = await Recipe.find({
+        'mixIngredients.mixId': mix._id
+      }).select('menuItemId mixIngredients').session(session);
+      if (mix.isDraft && linkedRecipes.length) {
+        throw httpError(409, 'Bumbu yang dipakai menu tidak dapat dijadikan draft.');
+      }
+
+      linkedMenuItemIds = [...new Set(linkedRecipes.map((recipe) =>
+        recipe.menuItemId.toString()
+      ))];
+      for (const recipe of linkedRecipes) {
+        const costPrice = await calculateCostPrice(recipe.menuItemId, recipe, session);
+        await MenuItem.updateOne(
+          { _id: recipe.menuItemId },
+          { $set: { costPrice } },
+          { session }
+        );
+      }
+    });
+
+    for (const menuItemId of linkedMenuItemIds) {
+      const calibration = await calibrateSingleMenuStockForAllWarehouses(menuItemId);
+      if (!calibration.success ||
+          calibration.warehouses?.some((warehouse) => warehouse.success === false)) {
+        throw httpError(500, `Bumbu tersimpan, tetapi kalkulasi stok menu ${menuItemId} gagal.`);
+      }
+    }
+    return mix.toObject();
+  } finally {
+    await session.endSession();
+  }
+}
+
+export async function deleteStoreRecipeMix(mixId) {
+  if (!mongoose.Types.ObjectId.isValid(mixId)) {
+    throw httpError(400, 'ID bumbu campuran tidak valid.');
+  }
+  const mix = await RecipeMix.findById(mixId);
+  if (!mix) throw httpError(404, 'Bumbu campuran tidak ditemukan.');
+  if (await Recipe.exists({ 'mixIngredients.mixId': mix._id })) {
+    throw httpError(409, 'Bumbu campuran masih dipakai resep menu dan tidak dapat dihapus.');
+  }
+  await mix.deleteOne();
+  return { mix_id: mix._id.toString(), name: mix.name };
+}
+
+function validateIngredients(
+  ingredients,
+  { base = false, allowEmpty = false, requireDefault = base } = {}
+) {
+  if (!Array.isArray(ingredients) || (!allowEmpty && ingredients.length === 0)) {
     throw httpError(400, base
       ? 'Resep harus memiliki minimal satu bahan.'
       : 'Setiap opsi resep harus memiliki minimal satu bahan.');
@@ -608,10 +785,55 @@ function validateIngredients(ingredients, { base = false } = {}) {
     };
   });
 
-  if (base && !normalized.some((ingredient) => ingredient.isDefault)) {
+  if (base && requireDefault && !normalized.some((ingredient) => ingredient.isDefault)) {
     throw httpError(400, 'Pilih minimal satu bahan utama untuk menghitung stok menu.');
   }
   return normalized;
+}
+
+async function validateRecipeMixIngredients(mixIngredients) {
+  if (!Array.isArray(mixIngredients)) {
+    throw httpError(400, 'Daftar bumbu campuran resep tidak valid.');
+  }
+  const requested = mixIngredients.map((ingredient) => {
+    const mixId = idString(ingredient?.mixId);
+    const quantity = Number(ingredient?.quantity);
+    const unit = String(ingredient?.unit || '').trim();
+    if (!mongoose.Types.ObjectId.isValid(mixId) ||
+        !Number.isFinite(quantity) || quantity <= 0 || !unit ||
+        (ingredient.isDefault !== undefined && typeof ingredient.isDefault !== 'boolean')) {
+      throw httpError(400, 'Setiap bumbu harus memiliki pilihan, jumlah, dan satuan yang valid.');
+    }
+    return {
+      mixId,
+      quantity,
+      unit,
+      isDefault: ingredient.isDefault !== false
+    };
+  });
+  const mixIds = [...new Set(requested.map((ingredient) => ingredient.mixId))];
+  const mixes = await RecipeMix.find({ _id: { $in: mixIds } })
+    .select('name outputQuantity outputUnit isDraft')
+    .lean();
+  const mixById = new Map(mixes.map((mix) => [mix._id.toString(), mix]));
+  if (mixById.size !== mixIds.length) {
+    throw httpError(404, 'Salah satu bumbu campuran tidak ditemukan.');
+  }
+
+  return requested.map((ingredient) => {
+    const mix = mixById.get(ingredient.mixId);
+    if (mix.isDraft || !(Number(mix.outputQuantity) > 0) || !mix.outputUnit) {
+      throw httpError(409, `Bumbu ${mix.name} masih berupa draft dan belum bisa dipakai resep.`);
+    }
+    if (ingredient.unit.toLowerCase() !== mix.outputUnit.trim().toLowerCase()) {
+      throw httpError(422, `Satuan bumbu ${mix.name} harus ${mix.outputUnit}.`);
+    }
+    return {
+      ...ingredient,
+      mixName: mix.name,
+      unit: mix.outputUnit
+    };
+  });
 }
 
 function validateRecipeOptions(options, type) {
@@ -641,10 +863,18 @@ export async function saveStoreRecipe({
   recipeId,
   menuItemId,
   baseIngredients,
+  mixIngredients,
   toppingOptions,
   addonOptions
 }) {
-  const ingredients = validateIngredients(baseIngredients, { base: true });
+  const ingredients = validateIngredients(baseIngredients || [], {
+    base: true,
+    allowEmpty: true,
+    requireDefault: false
+  });
+  const requestedMixIngredients = mixIngredients === undefined
+    ? undefined
+    : await validateRecipeMixIngredients(mixIngredients);
   const toppings = validateRecipeOptions(toppingOptions, 'topping');
   const addons = validateRecipeOptions(addonOptions, 'addon');
   const allIngredients = [
@@ -710,6 +940,22 @@ export async function saveStoreRecipe({
   }
 
   if (!menuItem) throw httpError(404, 'Menu tidak ditemukan.');
+  const finalMixIngredients = requestedMixIngredients || (
+    recipe ? (recipe.mixIngredients || []).map((ingredient) => ({
+      mixId: idString(ingredient.mixId),
+      mixName: ingredient.mixName,
+      quantity: ingredient.quantity,
+      unit: ingredient.unit,
+      isDefault: ingredient.isDefault !== false
+    })) : []
+  );
+  if (!ingredients.length && !finalMixIngredients.length) {
+    throw httpError(400, 'Resep harus memiliki minimal satu bahan atau bumbu campuran.');
+  }
+  if (!ingredients.some((ingredient) => ingredient.isDefault) &&
+      !finalMixIngredients.some((ingredient) => ingredient.isDefault)) {
+    throw httpError(400, 'Pilih minimal satu bahan atau bumbu campuran untuk menghitung stok menu.');
+  }
   if (!menuItem.workstation) {
     throw httpError(422, 'Menu belum memiliki workstation untuk kalkulasi stok.');
   }
@@ -726,11 +972,15 @@ export async function saveStoreRecipe({
     if (addonOptionsWithSnapshot !== undefined) {
       recipe.addonOptions = addonOptionsWithSnapshot;
     }
+    if (requestedMixIngredients !== undefined) {
+      recipe.mixIngredients = requestedMixIngredients;
+    }
     await recipe.save();
   } else {
     recipe = await Recipe.create({
       menuItemId: menuItem._id,
       baseIngredients: baseIngredientsWithSnapshot,
+      mixIngredients: finalMixIngredients,
       toppingOptions: toppingOptionsWithSnapshot || [],
       addonOptions: addonOptionsWithSnapshot || []
     });

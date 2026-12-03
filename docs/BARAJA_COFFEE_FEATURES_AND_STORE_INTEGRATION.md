@@ -29,7 +29,7 @@ Dokumen ini memberikan peta fitur Baraja Coffee berdasarkan route API, halaman a
 - **Menu dan kategori:** CRUD item/kategori, assign kategori, varian, topping, addon, harga massal, dan resep campuran.
 - **Bahan baku dan stok:** master produk/bahan, kategori, gudang, stok gudang, stock card, stok masuk/keluar, transfer, dan stock opname.
 - **Produksi:** production list, stok produksi, dan pengurangan bahan dari resep.
-- **Resep menu:** resep menyimpan bahan utama dan bahan pendukung, unit, kuantitas, serta opsi menu. Coffee menghitung ketersediaan menu dari stok bahan dan konfigurasi resep.
+- **Resep menu:** resep menyimpan bahan utama/pendukung, opsi menu, dan bumbu campuran. Hasil batch campuran diekspansi proporsional ke bahan mentah untuk kalkulasi HPP, stok menu, dan pemakaian.
 - **Receiving terintegrasi:** penerimaan barang dari Store, verifikasi, approval, posting stok, dan ledger movement.
 - **Waste:** penerimaan/waste stok, mapping item dan gudang, serta pergerakan stok.
 - **Rekonsiliasi penjualan:** pembandingan konsumsi bahan resep dengan stock movement penjualan; item atau opsi yang tidak terpetakan perlu ditinjau.
@@ -120,6 +120,7 @@ Endpoint Coffee di bawah `/api/integration` menggunakan shared-secret middleware
 | `POST /wastes` | Terima waste Store dan debit stok terkait |
 | `GET /store/inventory` | Ekspor bahan, gudang, stok, serta stok menu |
 | `GET /store/recipes` | Ekspor resep, menu, dan bahan |
+| `POST /store/recipe-mixes`, `PUT/DELETE /store/recipe-mixes/:mixId` | Kelola bumbu campuran beserta hasil batch dan bahan |
 | `PUT /store/product-mappings` | Simpan/nonaktifkan mapping produk Store ↔ Coffee |
 | `POST /store/ingredients/sync-store-product` | Membuat atau menghubungkan ingredient dari produk Store |
 | `POST /store/ingredients`, `PUT/DELETE /store/ingredients/:productId` | Kelola ingredient melalui integrasi |
@@ -140,6 +141,7 @@ Coffee mengambil detail receipt dan mengirim callback ke Store:
 
 - Waste dari receiving dikirim bersama receipt; waste sesudah receiving dikirim sebagai event terpisah.
 - Coffee adalah sumber ledger stok dan menghitung stok menu dari resep. Store tidak membuat saldo stok Coffee kedua.
+- Store dapat mengelola RecipeMix Coffee dan memakai mix siap-pakai dalam resep menu. Kuantitas resep memakai satuan hasil batch; mix draft atau unit yang tidak cocok ditolak. Perubahan mix memperbarui HPP serta kalibrasi stok menu terkait, dan mix yang masih dipakai tidak dapat dihapus.
 - Resep dengan bahan utama menentukan portion/ketersediaan menu; bahan pendukung dan opsi menu tetap dicatat untuk pemakaian dan biaya.
 - Endpoint rekonsiliasi sales di Coffee membandingkan konsumsi resep yang diharapkan dengan movement POS; unit/menu yang tidak cocok ditandai untuk pemeriksaan.
 - Stock opname Store mengimpor workbook multi-sheet dan dapat membuat Store product serta menghubungkannya ke Coffee. Konversi yang diketahui digunakan saat penyesuaian; unit yang tidak cocok ditolak dengan pesan untuk mengatur mapping.

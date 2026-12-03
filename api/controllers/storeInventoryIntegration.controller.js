@@ -1,11 +1,14 @@
 import {
   createStoreIngredient as createStoreIngredientRecord,
+  createStoreRecipeMix as createStoreRecipeMixRecord,
   deleteStoreIngredient as deleteStoreIngredientRecord,
+  deleteStoreRecipeMix as deleteStoreRecipeMixRecord,
   getStoreInventory,
   getStoreRecipes,
   saveStoreRecipe,
   saveStoreProductMapping,
   syncStoreProductIngredient,
+  updateStoreRecipeMix as updateStoreRecipeMixRecord,
   updateStoreIngredient as updateStoreIngredientRecord
 } from '../services/storeInventoryIntegration.service.js';
 
@@ -70,6 +73,45 @@ export async function deleteStoreIngredient(req, res) {
 export async function listStoreRecipes(req, res) {
   try {
     return res.json({ success: true, data: await getStoreRecipes() });
+  } catch (error) {
+    return respondError(res, error);
+  }
+}
+
+export async function createStoreRecipeMix(req, res) {
+  try {
+    const data = await createStoreRecipeMixRecord(req.body || {});
+    return res.status(201).json({
+      success: true,
+      message: 'Bumbu campuran berhasil dibuat.',
+      data
+    });
+  } catch (error) {
+    return respondError(res, error);
+  }
+}
+
+export async function updateStoreRecipeMix(req, res) {
+  try {
+    const data = await updateStoreRecipeMixRecord(req.params.mixId, req.body || {});
+    return res.json({
+      success: true,
+      message: 'Bumbu campuran berhasil diperbarui.',
+      data
+    });
+  } catch (error) {
+    return respondError(res, error);
+  }
+}
+
+export async function deleteStoreRecipeMix(req, res) {
+  try {
+    const data = await deleteStoreRecipeMixRecord(req.params.mixId);
+    return res.json({
+      success: true,
+      message: 'Bumbu campuran berhasil dihapus.',
+      data
+    });
   } catch (error) {
     return respondError(res, error);
   }

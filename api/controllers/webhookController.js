@@ -7,6 +7,7 @@ import { socketManagement } from '../utils/socketManagement.js';
 import GoSendBooking from '../models/GoSendBooking.js';
 import { MenuItem } from '../models/MenuItem.model.js';
 import { LockUtil } from '../utils/lock.util.js';
+import { syncBtnPaymentStatus } from '../services/btnPaymentStatus.service.js';
 import TicketPurchase from '../models/TicketPurchase.model.js';
 import Event from '../models/Event.model.js';
 import fetch from 'node-fetch';
@@ -1143,62 +1144,26 @@ export const btnQrisWebhook = async (req, res) => {
         return;
       }
 
-      let status = 'pending';
-      let paymentStatus = 'Pending';
-      let orderStatus = undefined;
-
-      // 00 - Success, 04 - Refunded, 05 - Canceled, 06 - Failed, 07 - Not found
-      if (latestTransactionStatus === '00') {
-        status = 'settlement';
-        paymentStatus = 'Settlement';
-      }
-      else if (latestTransactionStatus === '04') {
-        status = 'refund';
-        paymentStatus = 'Failed';
-        orderStatus = 'Canceled';
-      }
-      else if (latestTransactionStatus === '05' || latestTransactionStatus === '06') {
-        status = 'cancel';
-        paymentStatus = 'Failed';
-        orderStatus = 'Canceled';
-      }
-
-      const receivedAt = new Date();
-      const updatedPayment = await Payment.findByIdAndUpdate(
+      const syncedPayment = await syncBtnPaymentStatus(
         existingPayment._id,
-        {
-          status,
-          paidAt: status === 'settlement' ? receivedAt : existingPayment.paidAt,
-          raw_response: {
-            ...(existingPayment.raw_response || {}),
-            callback_payload: req.body,
-            webhook_received_at: receivedAt
-          }
-        },
-        { new: true, runValidators: true }
+        latestTransactionStatus,
+        { source: 'callback', data: req.body }
       );
+      if (!syncedPayment) return;
 
+      const { payment: updatedPayment, order } = syncedPayment;
+      const status = updatedPayment.status;
       const targetOrderId = updatedPayment.order_id;
-      const orderQuery = mongoose.isValidObjectId(targetOrderId)
-        ? { $or: [{ order_id: targetOrderId }, { _id: targetOrderId }] }
-        : { order_id: { $regex: new RegExp(`^${escapeRegExp(targetOrderId)}$`, 'i') } };
-      const order = await Order.findOne(orderQuery)
-        .populate('cashierId', 'name')
-        .populate('outlet', 'name address');
       if (!order) {
         console.warn(`[WEBHOOK BTN ${requestId}] Order record not found for ${targetOrderId}`);
         return;
       }
 
-      if (orderStatus) order.status = orderStatus;
-      if (paymentStatus) order.paymentStatus = paymentStatus;
-      await order.save();
-
       // Socket IO notification
       const ioInstance = io;
       if (ioInstance) {
         if (status === 'settlement') {
-          const outletRoom = order.outlet?._id?.toString();
+          const outletRoom = order.outlet?._id?.toString() || order.outlet?.toString();
           if (outletRoom) {
             ioInstance.to(outletRoom).emit('payment-success', {
               orderId: order.order_id,

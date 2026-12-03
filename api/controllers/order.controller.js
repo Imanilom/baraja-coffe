@@ -26,7 +26,10 @@ import { processGoSendDelivery } from '../helpers/deliveryHelper.js';
 import { replaceOrderItemsAndAllocate } from '../services/orderEdit.service.js';
 import { createOrderHandler } from '../workers/handlers/createOrderHandler.js';
 import { LockUtil } from '../utils/lock.util.js';
-import { validateAndNormalizePaymentDetails } from '../utils/payment.utils.js';
+import {
+  isPendingGatewayPayment,
+  validateAndNormalizePaymentDetails
+} from '../utils/payment.utils.js';
 import { Device } from '../models/Device.model.js';
 import { PrintLogger } from '../services/print-logger.service.js';
 import { generateCashierOrderId } from '../helpers/orderIdGenerator.js';
@@ -3418,6 +3421,8 @@ const closeOpenBillHandler = async ({
       throw new Error(`Jumlah pembayaran (${roundedPayment}) kurang dari total tagihan (${roundedTotal})`);
     }
 
+    const paymentIndexOffset = order.payments.length;
+
     // Update customer info
     if (customerName) order.user = customerName;
     if (customerPhone) {
@@ -3437,33 +3442,31 @@ const closeOpenBillHandler = async ({
       isSplitPaymentParam: isSplitPayment
     });
 
-    // ✅ FIXED: Set isSplitPayment and update payments array BEFORE processCashierPayment
-    // to avoid race condition with order.save() inside cashierCharge
-    // ✅ CRITICAL FIX: Use 'Completed' (uppercase) NOT 'completed' (lowercase)
-    // Reason: openBill.controller.js checks for === 'Completed', case-sensitive!
+    // Save payment entries before processing so cashierCharge can update the matching entry.
     if (Array.isArray(validatedPaymentDetails)) {
       validatedPaymentDetails.forEach((payment, index) => {
+        const isPending = isPendingGatewayPayment(payment);
         order.payments.push({
           paymentMethod: payment.method || 'Cash',
           amount: payment.amount || 0,
-          status: 'Completed',
+          status: isPending ? 'pending' : 'completed',
           processedBy: cashierId,
-          processedAt: new Date(),
+          ...(!isPending && { processedAt: new Date() }),
           notes: `Split payment ${index + 1} of ${validatedPaymentDetails.length}`
         });
       });
-      order.isSplitPayment = true;
     } else {
+      const isPending = isPendingGatewayPayment(validatedPaymentDetails);
       order.payments.push({
         paymentMethod: validatedPaymentDetails.method || 'Cash',
         amount: validatedPaymentDetails.amount || 0,
-        status: 'Completed',
+        status: isPending ? 'pending' : 'completed',
         processedBy: cashierId,
-        processedAt: new Date(),
+        ...(!isPending && { processedAt: new Date() }),
         notes: 'Final payment for open bill'
       });
-      order.isSplitPayment = false;
     }
+    order.isSplitPayment = order.payments.length > 1;
 
     // 🐛 DEBUG: Log after setting isSplitPayment
     console.log('🔍 AFTER setting isSplitPayment:', {
@@ -3484,9 +3487,29 @@ const closeOpenBillHandler = async ({
       validatedPaymentDetails,
       {
         grandTotal: totalToPay,
-        isSplitPayment: isSplitPayment
-      }
+        isSplitPayment: order.isSplitPayment
+      },
+      null,
+      paymentIndexOffset
     );
+
+    const paymentStatus = String(paymentResult.data?.payment_status || '').toLowerCase();
+    if (['pending', 'partial'].includes(paymentStatus)) {
+      return {
+        success: true,
+        status: paymentStatus === 'pending' ? 'Pending' : 'Partial',
+        orderId,
+        tableNumber: order.tableNumber,
+        finalTotal: totalToPay,
+        taxAmount: order.taxAmount,
+        serviceCharge: order.serviceCharge,
+        paymentAmount: totalPayment,
+        paymentStatus,
+        receipt: null,
+        duration: order.openBillDuration,
+        message: 'Open bill tetap terbuka sampai pembayaran gateway berhasil'
+      };
+    }
 
     // Update order status
     order.openBillClosedAt = new Date();
@@ -4489,9 +4512,11 @@ const processCashierOrderDirect = async ({
     orderResult,
     session
   );
+  const paymentStatus = String(paymentResult.data?.payment_status || '').toLowerCase();
+  const isPaymentPending = ['pending', 'partial'].includes(paymentStatus);
 
   return {
-    status: 'Completed',
+    status: isPaymentPending ? 'Pending' : 'Completed',
     orderId,
     hasCustomAmountItems: finalCustomAmountItems.length > 0,
     customAmountItems: finalCustomAmountItems,
@@ -4499,7 +4524,9 @@ const processCashierOrderDirect = async ({
     grandTotal: grandTotalAfterTax,
     isSplitPayment: orderResult.isSplitPayment,
     selectedPromos: orderResult.selectedPromos,
-    message: Array.isArray(adjustedPaymentDetails)
+    message: isPaymentPending
+      ? 'Cashier order created and waiting for gateway payment'
+      : Array.isArray(adjustedPaymentDetails)
       ? `Cashier order processed with ${adjustedPaymentDetails.length} split payments`
       : 'Cashier order processed and paid',
     paymentData: paymentResult.data,
@@ -4935,7 +4962,13 @@ const processWebAppOrder = async ({
 };
 
 // ========== HELPER: CASHIER PAYMENT PROCESSING ==========
-const processCashierPayment = async (orderId, paymentDetails, orderResult, session = null) => {
+const processCashierPayment = async (
+  orderId,
+  paymentDetails,
+  orderResult,
+  session = null,
+  paymentIndexOffset = 0
+) => {
   if (!paymentDetails) {
     throw new Error('Payment details are required');
   }
@@ -4958,6 +4991,10 @@ const processCashierPayment = async (orderId, paymentDetails, orderResult, sessi
       const chargeRequest = {
         body: {
           method: payment.method || 'Cash',
+          status: payment.status,
+          provider: payment.provider,
+          gateway: payment.gateway,
+          method_type: payment.methodType || payment.method_type,
           order_id: orderId,
           gross_amount: payment.amount,
           is_down_payment: false,
@@ -4965,10 +5002,9 @@ const processCashierPayment = async (orderId, paymentDetails, orderResult, sessi
           change_amount: payment.changeAmount || 0,
           remaining_amount: payment.remainingAmount, // ✅ NEW: Pass remainingAmount from frontend
           is_split_payment: true,
-          split_payment_index: index,
+          split_payment_index: paymentIndexOffset + index,
           va_numbers: payment.vaNumbers,
-          actions: payment.actions,
-          method_type: payment.methodType
+          actions: payment.actions
         },
         sessionDb: session // ✅ FIX: Inject Mongoose session for atomic transaction
       };
@@ -4993,7 +5029,7 @@ const processCashierPayment = async (orderId, paymentDetails, orderResult, sessi
         paymentResults.push({
           method: payment.method,
           amount: payment.amount,
-          status: paymentResult.data?.payment_status || 'completed',
+          status: isPendingGatewayPayment(payment) ? 'pending' : 'completed',
           transactionId: paymentResult.data?.transaction_id,
           index: index
         });
@@ -5006,10 +5042,16 @@ const processCashierPayment = async (orderId, paymentDetails, orderResult, sessi
     return {
       success: true,
       data: {
-        payment_status: 'completed',
+        payment_status: paymentResults.every((payment) => payment.status === 'completed')
+          ? 'completed'
+          : paymentResults.some((payment) => payment.status === 'completed')
+            ? 'partial'
+            : 'pending',
         is_split_payment: true,
         payments: paymentResults,
-        total_paid: paymentResults.reduce((sum, p) => sum + p.amount, 0),
+        total_paid: paymentResults
+          .filter((payment) => payment.status === 'completed')
+          .reduce((sum, payment) => sum + payment.amount, 0),
         payment_count: paymentResults.length
       }
     };
@@ -5018,6 +5060,10 @@ const processCashierPayment = async (orderId, paymentDetails, orderResult, sessi
     const chargeRequest = {
       body: {
         method: paymentDetails?.method || 'Cash',
+        status: paymentDetails?.status,
+        provider: paymentDetails?.provider,
+        gateway: paymentDetails?.gateway,
+        method_type: paymentDetails?.methodType || paymentDetails?.method_type,
         order_id: orderId,
         gross_amount: paymentDetails?.amount || 0,
         is_down_payment: paymentDetails?.is_down_payment || false,
@@ -5026,10 +5072,10 @@ const processCashierPayment = async (orderId, paymentDetails, orderResult, sessi
         tendered_amount: paymentDetails?.tenderedAmount,
         change_amount: paymentDetails?.changeAmount,
         remaining_amount: paymentDetails?.remainingAmount, // ✅ NEW: Pass remainingAmount from frontend
-        is_split_payment: false,
+        is_split_payment: Boolean(orderResult?.isSplitPayment),
+        split_payment_index: paymentIndexOffset,
         va_numbers: paymentDetails?.vaNumbers,
-        actions: paymentDetails?.actions,
-        method_type: paymentDetails?.methodType
+        actions: paymentDetails?.actions
       },
       sessionDb: session // ✅ FIX: Inject Mongoose session for atomic transaction
     };
@@ -9424,6 +9470,9 @@ export const cashierCharge = async (req, res) => {
   try {
     const {
       method,
+      status: requestedStatus,
+      provider,
+      gateway,
       order_id,
       gross_amount,
       is_down_payment = false,
@@ -9455,6 +9504,13 @@ export const cashierCharge = async (req, res) => {
 
     // ✅ FIX: Use session from internal caller (processCashierPayment) if available
     const sessionDb = req.sessionDb || null;
+    const isPendingGateway = isPendingGatewayPayment({
+      method,
+      status: requestedStatus,
+      provider,
+      gateway,
+      method_type
+    });
 
     // Cari order (with session if available for atomic transaction)
     const order = sessionDb
@@ -9483,8 +9539,10 @@ export const cashierCharge = async (req, res) => {
       }
 
       // Update payment spesifik
-      order.payments[split_payment_index].status = 'completed';
-      order.payments[split_payment_index].processedAt = new Date();
+      order.payments[split_payment_index].status = isPendingGateway ? 'pending' : 'completed';
+      if (!isPendingGateway) {
+        order.payments[split_payment_index].processedAt = new Date();
+      }
 
       if (order.payments[split_payment_index].paymentMethod === 'Cash') {
         order.payments[split_payment_index].paymentDetails = {
@@ -9492,8 +9550,6 @@ export const cashierCharge = async (req, res) => {
           change: change_amount || 0
         };
       }
-
-      await order.save(sessionDb ? { session: sessionDb } : {});
 
       console.log('Split payment updated successfully:', {
         order_id,
@@ -9506,8 +9562,10 @@ export const cashierCharge = async (req, res) => {
     } else {
       // Legacy single payment processing
       if (order.payments && order.payments.length > 0) {
-        order.payments[0].status = 'completed';
-        order.payments[0].processedAt = new Date();
+        order.payments[0].status = isPendingGateway ? 'pending' : 'completed';
+        if (!isPendingGateway) {
+          order.payments[0].processedAt = new Date();
+        }
 
         if (order.payments[0].paymentMethod === 'Cash') {
           order.payments[0].paymentDetails = {
@@ -9515,10 +9573,18 @@ export const cashierCharge = async (req, res) => {
             change: change_amount || 0
           };
         }
-
-        await order.save(sessionDb ? { session: sessionDb } : {});
       }
     }
+
+    const paidAmount = (order.payments || [])
+      .filter((payment) => payment.status === 'completed')
+      .reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+    order.paymentStatus = paidAmount >= order.grandTotal
+      ? 'Settlement'
+      : paidAmount > 0
+        ? 'Partial'
+        : 'Pending';
+    await order.save(sessionDb ? { session: sessionDb } : {});
 
     // Reload order untuk mendapatkan data terbaru (with session if available)
     const updatedOrder = sessionDb
@@ -9557,6 +9623,23 @@ export const cashierCharge = async (req, res) => {
     // For single payments, always check if paid >= total
     const paymentStatus = roundedPaid >= roundedTotal ? 'settlement' : 'partial';
 
+    if (isPendingGateway) {
+      return res.status(200).json({
+        success: true,
+        message: 'Order is waiting for gateway payment',
+        data: {
+          payment_status: 'pending',
+          transaction_id: null,
+          order_id,
+          total_paid: totalPaid,
+          grand_total: updatedOrder.grandTotal,
+          remaining_balance: Math.max(0, updatedOrder.grandTotal - totalPaid),
+          is_split_payment,
+          split_payment_index
+        }
+      });
+    }
+
     // Buat record di collection Payment
     const paymentData = {
       order_id: order_id,
@@ -9573,7 +9656,7 @@ export const cashierCharge = async (req, res) => {
       change_amount: change_amount || 0,
       fraud_status: 'accept',
       transaction_time: new Date().toLocaleString('id-ID'),
-      paidAt: new Date(),
+      ...(paymentStatus === 'settlement' ? { paidAt: new Date() } : {}),
       currency: "IDR",
       merchant_id: "G055993835",
       va_numbers: va_numbers,

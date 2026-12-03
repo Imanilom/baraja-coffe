@@ -1,4 +1,45 @@
 // utils/payment.utils.js
+const normalizeIdentifier = (value) => String(value || '').trim().toLowerCase();
+
+const gatewayProviderForPayment = (paymentDetails = {}) => {
+  const method = normalizeIdentifier(paymentDetails.method);
+  const provider = normalizeIdentifier(paymentDetails.provider);
+  const gateway = normalizeIdentifier(paymentDetails.gateway);
+  const methodType = normalizeIdentifier(paymentDetails.methodType || paymentDetails.method_type);
+  const identifiers = [method, provider, gateway, methodType];
+
+  if (identifiers.some((value) => ['btn', 'btn_qris'].includes(value))) {
+    return 'btn_qris';
+  }
+  if (identifiers.some((value) => ['midtrans', 'midtrans_snap', 'snap'].includes(value))) {
+    return 'midtrans';
+  }
+  return '';
+};
+
+const normalizeCashierPayment = (payment = {}) => {
+  const gatewayProvider = gatewayProviderForPayment(payment);
+  const method = ['btn', 'btn_qris', 'midtrans', 'midtrans_snap'].includes(
+    normalizeIdentifier(payment.method)
+  ) ? 'QRIS' : payment.method;
+
+  return {
+    ...payment,
+    method: method
+      ? method.toLowerCase() === 'qris'
+        ? 'QRIS'
+        : method.charAt(0).toUpperCase() + method.slice(1).toLowerCase()
+      : 'Cash',
+    amount: Number(payment.amount) || 0,
+    status: gatewayProvider ? 'pending' : payment.status || 'settlement',
+    ...(gatewayProvider && { provider: payment.provider || gatewayProvider })
+  };
+};
+
+export const isPendingGatewayPayment = (paymentDetails = {}) =>
+  Boolean(gatewayProviderForPayment(paymentDetails)) ||
+  normalizeIdentifier(paymentDetails.status) === 'pending';
+
 export const validateAndNormalizePaymentDetails = (paymentDetails, isSplitPayment, source) => {
   console.log('Converting legacy payment details to array format:', {
     paymentDetails,
@@ -25,7 +66,7 @@ export const validateAndNormalizePaymentDetails = (paymentDetails, isSplitPaymen
   // Jika sudah array dan source Cashier dengan split payment
   if (Array.isArray(paymentDetails) && source === 'Cashier' && isSplitPayment) {
     console.log('Payment details is already array format for split payment');
-    return paymentDetails;
+    return paymentDetails.map(normalizeCashierPayment);
   }
 
   // Jika array tetapi source bukan Cashier atau bukan split payment
@@ -43,6 +84,9 @@ export const validateAndNormalizePaymentDetails = (paymentDetails, isSplitPaymen
     
     // Untuk App atau Cashier tanpa split, ambil pertama
     const firstPayment = paymentDetails[0] || {};
+    if (source === 'Cashier') {
+      return normalizeCashierPayment(firstPayment);
+    }
     return {
       method: firstPayment.method || 'Cash',
       amount: firstPayment.amount || 0,
@@ -54,6 +98,9 @@ export const validateAndNormalizePaymentDetails = (paymentDetails, isSplitPaymen
   // Jika object single payment (legacy format)
   if (typeof paymentDetails === 'object' && !Array.isArray(paymentDetails)) {
     console.log('Processing single payment object');
+    if (source === 'Cashier') {
+      return normalizeCashierPayment(paymentDetails);
+    }
     
     // Normalisasi method
     const normalizedMethod = paymentDetails.method

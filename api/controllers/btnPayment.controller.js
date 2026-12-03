@@ -4,6 +4,46 @@ import { Order } from '../models/order.model.js';
 // import OrderWeb from '../models/OrderWeb.model.js'; // Model ini tidak ada
 import Payment from '../models/Payment.model.js';
 import { normalizeBtnPartnerReferenceNo } from '../utils/btnQrisReference.js';
+import { syncBtnPaymentStatus } from '../services/btnPaymentStatus.service.js';
+
+const isBtnTransactionNotFound = (error) =>
+  error?.response?.data?.responseCode === '4045101';
+
+const pendingQueryResponse = (res, data = null) => res.status(200).json({
+  success: true,
+  status: 'PENDING',
+  statusDesc: data?.responseMessage || 'Transaction not paid yet',
+  data
+});
+
+async function findBtnPayment(orderId, partnerReferenceNo, referenceNo) {
+  const btnPaymentMethods = {
+    $or: [
+      { method: 'BTN_QRIS' },
+      { method: /^qris$/i, method_type: /btn/i }
+    ]
+  };
+  const orderReferences = [
+    { payment_code: partnerReferenceNo },
+    { order_id: String(orderId) }
+  ];
+  if (referenceNo) {
+    const referencePayment = await Payment.findOne({
+      $and: [
+        btnPaymentMethods,
+        { transaction_id: referenceNo },
+        { $or: orderReferences }
+      ]
+    });
+    return referencePayment;
+  }
+  return Payment.findOne({
+    $and: [
+      btnPaymentMethods,
+      { $or: orderReferences }
+    ]
+  }).sort({ createdAt: -1 });
+}
 
 export const generateBtnCallbackPartnerId = async (req, res) => {
   let partnerId;
@@ -39,9 +79,13 @@ export const getBtnCallbackPartnerId = (req, res) => {
 export const generateBtnQris = async (req, res) => {
   try {
     const { orderId, amount, testMode } = req.body;
+    const amountValue = Number(amount);
 
-    if (!orderId || !amount) {
-      return res.status(400).json({ success: false, message: 'orderId and amount are required' });
+    if (!orderId || !Number.isFinite(amountValue) || amountValue <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'orderId and a positive amount are required'
+      });
     }
 
     let order;
@@ -89,7 +133,7 @@ export const generateBtnQris = async (req, res) => {
     }
 
     // Call BTN Service to generate QR
-    const result = await btnQrisService.generateQR(partnerReferenceNo, amount);
+    const result = await btnQrisService.generateQR(partnerReferenceNo, amountValue);
 
     // Note: The response usually contains qrContent, referenceNo, etc.
     // Example response structure from BTN (based on docs):
@@ -110,7 +154,7 @@ export const generateBtnQris = async (req, res) => {
           data: {
             qrString: result.qrContent,
             referenceNo: result.referenceNo,
-            amount,
+            amount: amountValue,
             rawResponse: result
           }
         });
@@ -122,11 +166,12 @@ export const generateBtnQris = async (req, res) => {
         payment_code: partnerReferenceNo,
         transaction_id: result.referenceNo,
         method: 'BTN_QRIS',
+        method_type: 'BTN',
         status: 'pending',
         paymentType: 'Full',
-        amount: parseFloat(amount),
-        totalAmount: parseFloat(amount),
-        remainingAmount: parseFloat(amount),
+        amount: amountValue,
+        totalAmount: amountValue,
+        remainingAmount: amountValue,
         raw_response: result
       });
       await payment.save();
@@ -136,8 +181,8 @@ export const generateBtnQris = async (req, res) => {
         { _id: order._id },
         {
           $set: {
-            paymentStatus: 'pending',
-            paymentMethod: 'BTN_QRIS',
+            paymentStatus: 'Pending',
+            paymentMethod: 'QRIS',
             'paymentDetails.referenceNo': result.referenceNo,
             'paymentDetails.qrContent': result.qrContent
           },
@@ -151,7 +196,7 @@ export const generateBtnQris = async (req, res) => {
         data: {
           qrString: result.qrContent,
           referenceNo: result.referenceNo,
-          amount: amount,
+          amount: amountValue,
           rawResponse: result
         }
       });
@@ -193,13 +238,42 @@ export const queryBtnPayment = async (req, res) => {
       });
     }
 
-    const result = await btnQrisService.queryPayment(partnerReferenceNo, referenceNo);
+    let result;
+    let queryReferenceNo = referenceNo || null;
+    try {
+      result = await btnQrisService.queryPayment(partnerReferenceNo, queryReferenceNo);
+    } catch (error) {
+      if (!isBtnTransactionNotFound(error) || !referenceNo) throw error;
+      try {
+        queryReferenceNo = null;
+        result = await btnQrisService.queryPayment(partnerReferenceNo, null);
+      } catch (retryError) {
+        if (isBtnTransactionNotFound(retryError)) {
+          return pendingQueryResponse(res, retryError.response?.data);
+        }
+        throw retryError;
+      }
+    }
+
+    if (result?.responseCode === '4045101') {
+      return pendingQueryResponse(res, result);
+    }
 
     // 00 - Success, 01 - Initiated, 02 - Paying, 03 - Pending, etc.
     if (result.responseCode && result.responseCode.startsWith('200')) {
+      const transactionStatus = String(result.latestTransactionStatus || '');
+      if (['00', '04', '05', '06'].includes(transactionStatus)) {
+        const payment = await findBtnPayment(orderId, partnerReferenceNo, queryReferenceNo);
+        if (payment) {
+          await syncBtnPaymentStatus(payment._id, transactionStatus, {
+            source: 'query',
+            data: result
+          });
+        }
+      }
       return res.status(200).json({
         success: true,
-        status: result.latestTransactionStatus, // "00" is success
+        status: transactionStatus, // "00" is success
         statusDesc: result.transactionStatusDesc,
         data: result
       });
@@ -211,8 +285,11 @@ export const queryBtnPayment = async (req, res) => {
       });
     }
   } catch (error) {
-    console.error('Error querying BTN payment:', error);
     const btnError = error.response?.data;
+    if (isBtnTransactionNotFound(error)) {
+      return pendingQueryResponse(res, btnError);
+    }
+    console.error('Error querying BTN payment:', error);
     if (btnError) {
       return res.status(502).json({
         success: false,

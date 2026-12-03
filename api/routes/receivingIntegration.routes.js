@@ -16,10 +16,13 @@ import {
 import {
   createStoreRecipe,
   createStoreIngredient,
+  createStoreRecipeMix,
+  deleteStoreRecipeMix,
   deleteStoreIngredient,
   listStoreInventory,
   listStoreRecipes,
   syncStoreProductIngredientFromStore,
+  updateStoreRecipeMix,
   updateStoreIngredient,
   updateStoreProductMapping,
   updateStoreRecipe
@@ -53,6 +56,9 @@ router.post('/store/ingredients', storeIntegrationAuth, createStoreIngredient);
 router.put('/store/ingredients/:productId', storeIntegrationAuth, updateStoreIngredient);
 router.delete('/store/ingredients/:productId', storeIntegrationAuth, deleteStoreIngredient);
 router.get('/store/recipes', storeIntegrationAuth, listStoreRecipes);
+router.post('/store/recipe-mixes', storeIntegrationAuth, createStoreRecipeMix);
+router.put('/store/recipe-mixes/:mixId', storeIntegrationAuth, updateStoreRecipeMix);
+router.delete('/store/recipe-mixes/:mixId', storeIntegrationAuth, deleteStoreRecipeMix);
 router.post('/store/recipes', storeIntegrationAuth, createStoreRecipe);
 router.put('/store/recipes/:recipeId', storeIntegrationAuth, updateStoreRecipe);
 router.put('/store/ingredients/:productId/stock', storeIntegrationAuth, adjustProductStock);

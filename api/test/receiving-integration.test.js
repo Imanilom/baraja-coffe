@@ -13,6 +13,7 @@ import Warehouse from '../models/modul_market/Warehouse.model.js';
 import ProductStock from '../models/modul_menu/ProductStock.model.js';
 import StockMovement from '../models/modul_menu/StockMovement.model.js';
 import Recipe from '../models/modul_menu/Recipe.model.js';
+import RecipeMix from '../models/modul_menu/RecipeMix.model.js';
 import { MenuItem } from '../models/MenuItem.model.js';
 import { Order } from '../models/order.model.js';
 import { getSalesIngredientReconciliation } from '../controllers/salesStockReconciliation.controller.js';
@@ -36,8 +37,11 @@ import {
 import {
   getStoreInventory,
   getStoreRecipes,
+  createStoreRecipeMix,
+  deleteStoreRecipeMix,
   saveStoreRecipe,
-  syncStoreProductIngredient
+  syncStoreProductIngredient,
+  updateStoreRecipeMix
 } from '../services/storeInventoryIntegration.service.js';
 
 const replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
@@ -434,6 +438,106 @@ try {
     4,
     '1,000 converted grams must support four 250-gram recipe portions'
   );
+  await Product.updateOne(
+    { _id: bananaProduct._id },
+    { $set: { suppliers: [{
+      supplierId: new mongoose.Types.ObjectId(),
+      price: 2,
+      lastPurchaseDate: new Date()
+    }] } }
+  );
+  const bananaMix = await createStoreRecipeMix({
+    name: 'Banana Mix',
+    outputQuantity: 1000,
+    outputUnit: 'gram',
+    ingredients: [{
+      productId: bananaProduct._id.toString(),
+      quantity: 1000,
+      unit: 'gram'
+    }]
+  });
+  assert.equal(bananaMix.isDraft, false);
+  const bananaMixMenu = await MenuItem.create({
+    name: 'Banana Mix Recipe Test Menu',
+    price: 18000,
+    workstation: 'kitchen'
+  });
+  const bananaMixRecipeResult = await saveStoreRecipe({
+    menuItemId: bananaMixMenu._id.toString(),
+    baseIngredients: [],
+    mixIngredients: [{
+      mixId: bananaMix._id.toString(),
+      quantity: 250,
+      unit: 'gram',
+      isDefault: true
+    }]
+  });
+  assert.equal(bananaMixRecipeResult.recipe.baseIngredients.length, 0);
+  assert.equal(bananaMixRecipeResult.recipe.mixIngredients[0].mixName, 'Banana Mix');
+  assert.equal((await MenuItem.findById(bananaMixMenu._id)).costPrice, 500);
+  assert.equal(
+    await calculateMenuItemStockForWarehouse(bananaMixMenu._id, kitchenWarehouse._id),
+    4,
+    'a 250-gram mix portion must expand to its proportional raw ingredients'
+  );
+  await assert.rejects(
+    saveStoreRecipe({
+      menuItemId: bananaMixMenu._id.toString(),
+      baseIngredients: [],
+      mixIngredients: [{
+        mixId: bananaMix._id.toString(),
+        quantity: 250,
+        unit: 'kg',
+        isDefault: true
+      }]
+    }),
+    (error) => error.statusCode === 422
+  );
+  const listedMix = (await getStoreRecipes()).mixes.find(
+    (mix) => mix._id.toString() === bananaMix._id.toString()
+  );
+  assert.equal(listedMix.ingredients[0].productId.name, 'Pisang');
+  await updateStoreRecipeMix(bananaMix._id.toString(), {
+    name: 'Banana Mix',
+    outputQuantity: 500,
+    outputUnit: 'gram',
+    ingredients: [{
+      productId: bananaProduct._id.toString(),
+      quantity: 1000,
+      unit: 'gram'
+    }]
+  });
+  assert.equal(
+    await calculateMenuItemStockForWarehouse(bananaMixMenu._id, kitchenWarehouse._id),
+    2,
+    'changing a mix yield recalculates menu stock'
+  );
+  assert.equal((await MenuItem.findById(bananaMixMenu._id)).costPrice, 1000);
+  await assert.rejects(
+    deleteStoreRecipeMix(bananaMix._id.toString()),
+    (error) => error.statusCode === 409
+  );
+  const unusedMix = await createStoreRecipeMix({
+    name: 'Unused draft mix',
+    ingredients: []
+  });
+  assert.equal(unusedMix.isDraft, true);
+  await assert.rejects(
+    saveStoreRecipe({
+      menuItemId: bananaMixMenu._id.toString(),
+      baseIngredients: [],
+      mixIngredients: [{
+        mixId: unusedMix._id.toString(),
+        quantity: 10,
+        unit: 'gram',
+        isDefault: true
+      }]
+    }),
+    (error) => error.statusCode === 409
+  );
+  assert.ok(await RecipeMix.exists({ _id: unusedMix._id }));
+  await deleteStoreRecipeMix(unusedMix._id.toString());
+  assert.equal(await RecipeMix.exists({ _id: unusedMix._id }), null);
   assert.equal(
     await calculateMenuItemStockForWarehouse(stockMenu._id, kitchenWarehouse._id),
     2,
