@@ -1,6 +1,32 @@
 // utils/payment.utils.js
 const normalizeIdentifier = (value) => String(value || '').trim().toLowerCase();
 
+const normalizePaymentMethodEnum = (rawMethod) => {
+  const clean = String(rawMethod || '').trim();
+  if (!clean) return 'Cash';
+
+  const compact = clean.toLowerCase().replace(/[\s_-]+/g, '');
+  const methodMap = {
+    cash: 'Cash',
+    tunai: 'Cash',
+    card: 'Card',
+    credit: 'Card',
+    creditcard: 'Card',
+    qris: 'QRIS',
+    midtrans: 'QRIS',
+    midtranssnap: 'QRIS',
+    btn: 'QRIS',
+    btnqris: 'QRIS',
+    ewallet: 'E-Wallet',
+    debit: 'Debit',
+    banktransfer: 'Bank Transfer',
+    transfer: 'Bank Transfer',
+    nopayment: 'No Payment'
+  };
+
+  return methodMap[compact] || clean;
+};
+
 const gatewayProviderForPayment = (paymentDetails = {}) => {
   const method = normalizeIdentifier(paymentDetails.method);
   const provider = normalizeIdentifier(paymentDetails.provider);
@@ -19,17 +45,10 @@ const gatewayProviderForPayment = (paymentDetails = {}) => {
 
 const normalizeCashierPayment = (payment = {}) => {
   const gatewayProvider = gatewayProviderForPayment(payment);
-  const method = ['btn', 'btn_qris', 'midtrans', 'midtrans_snap'].includes(
-    normalizeIdentifier(payment.method)
-  ) ? 'QRIS' : payment.method;
 
   return {
     ...payment,
-    method: method
-      ? method.toLowerCase() === 'qris'
-        ? 'QRIS'
-        : method.charAt(0).toUpperCase() + method.slice(1).toLowerCase()
-      : 'Cash',
+    method: gatewayProvider ? 'QRIS' : normalizePaymentMethodEnum(payment.method),
     amount: Number(payment.amount) || 0,
     status: gatewayProvider ? 'pending' : payment.status || 'settlement',
     ...(gatewayProvider && { provider: payment.provider || gatewayProvider })
@@ -76,7 +95,7 @@ export const validateAndNormalizePaymentDetails = (paymentDetails, isSplitPaymen
       console.warn('Array payment details received for Web source, converting to single');
       const firstPayment = paymentDetails[0] || {};
       return {
-        method: firstPayment.method || 'Cash',
+        method: normalizePaymentMethodEnum(firstPayment.method),
         amount: firstPayment.amount || 0,
         status: 'pending' // Web selalu pending
       };
@@ -88,10 +107,10 @@ export const validateAndNormalizePaymentDetails = (paymentDetails, isSplitPaymen
       return normalizeCashierPayment(firstPayment);
     }
     return {
-      method: firstPayment.method || 'Cash',
+      ...firstPayment,
+      method: normalizePaymentMethodEnum(firstPayment.method),
       amount: firstPayment.amount || 0,
-      status: firstPayment.status || 'pending',
-      ...firstPayment
+      status: firstPayment.status || 'pending'
     };
   }
 
@@ -103,12 +122,7 @@ export const validateAndNormalizePaymentDetails = (paymentDetails, isSplitPaymen
     }
     
     // Normalisasi method
-    const normalizedMethod = paymentDetails.method
-      ? paymentDetails.method.toLowerCase() === 'qris'
-        ? 'QRIS'
-        : paymentDetails.method.charAt(0).toUpperCase() +
-          paymentDetails.method.slice(1).toLowerCase()
-      : 'Cash';
+    const normalizedMethod = normalizePaymentMethodEnum(paymentDetails.method);
     
     // Tentukan status berdasarkan source
     let status = paymentDetails.status;

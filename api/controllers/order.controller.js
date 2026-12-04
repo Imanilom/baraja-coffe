@@ -9584,6 +9584,11 @@ export const cashierCharge = async (req, res) => {
       : paidAmount > 0
         ? 'Partial'
         : 'Pending';
+    if (paidAmount >= order.grandTotal) {
+      order.status = 'Completed';
+    } else if (isPendingGateway) {
+      order.status = 'Pending';
+    }
     await order.save(sessionDb ? { session: sessionDb } : {});
 
     // Reload order untuk mendapatkan data terbaru (with session if available)

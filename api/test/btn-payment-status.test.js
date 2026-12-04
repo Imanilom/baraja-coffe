@@ -63,10 +63,16 @@ try {
   assert.equal(gatewayPayment.method, 'QRIS');
 
   const splitPayments = validateAndNormalizePaymentDetails([
-    { method: 'Cash', amount: 40 },
-    { method: 'QRIS', provider: 'midtrans', amount: 60 }
+    { method: 'Cash', amount: 30 },
+    { method: 'QRIS', provider: 'midtrans', amount: 60 },
+    { method: 'Bank Transfer', amount: 10 }
   ], true, 'Cashier');
-  assert.deepEqual(splitPayments.map((payment) => payment.status), ['settlement', 'pending']);
+  assert.deepEqual(splitPayments.map((payment) => payment.status), ['settlement', 'pending', 'settlement']);
+  assert.equal(splitPayments[2].method, 'Bank Transfer');
+  assert.equal(validateAndNormalizePaymentDetails({
+    method: 'Bank Transfer',
+    amount: 100
+  }, false, 'Cashier').method, 'Bank Transfer');
 
   const generatedOrderId = 'BTN-GENERATE-1';
   const generatedOrder = await createCashierOrder(generatedOrderId);
@@ -87,7 +93,14 @@ try {
   assert.equal(generatedPayment.method, 'BTN_QRIS');
   assert.equal(generatedOrderAfter.paymentMethod, 'QRIS');
   assert.equal(generatedOrderAfter.paymentStatus, 'Pending');
-  assert.equal(generatedOrderAfter.status, 'Waiting');
+  assert.equal(generatedOrderAfter.status, 'Pending');
+
+  const duplicateGenerateResponse = makeResponse();
+  await generateBtnQris({
+    body: { orderId: generatedOrderId, amount: 100 }
+  }, duplicateGenerateResponse);
+  assert.equal(duplicateGenerateResponse.statusCode, 200);
+  assert.equal(await Payment.countDocuments({ order_id: generatedOrderId }), 1);
 
   const settledOrderId = 'BTN-QUERY-SUCCESS';
   const settledOrder = await createCashierOrder(settledOrderId);
@@ -105,6 +118,7 @@ try {
   assert.equal((await Payment.findById(settledPayment._id)).status, 'settlement');
   const settledOrderAfter = await Order.findById(settledOrder._id);
   assert.equal(settledOrderAfter.paymentStatus, 'Settlement');
+  assert.equal(settledOrderAfter.status, 'Completed');
   assert.equal(settledOrderAfter.payments[0].status, 'completed');
 
   const failedOrderId = 'BTN-QUERY-FAILED';

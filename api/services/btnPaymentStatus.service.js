@@ -97,6 +97,7 @@ export async function syncBtnPaymentStatus(paymentId, transactionStatus, rawPayl
     .reduce((sum, subPayment) => sum + (Number(subPayment.amount) || 0), 0);
   if (subPayments.length && totalPaid >= Number(order.grandTotal || 0)) {
     order.paymentStatus = 'Settlement';
+    order.status = 'Completed';
   } else if (totalPaid > 0) {
     order.paymentStatus = 'Partial';
   } else if (mappedStatus.orderPayment === 'failed' || mappedStatus.orderPayment === 'refunded') {
@@ -111,6 +112,7 @@ export async function syncBtnPaymentStatus(paymentId, transactionStatus, rawPayl
       order.paymentStatus = paymentAmount >= Number(order.grandTotal || 0)
         ? 'Settlement'
         : 'Partial';
+      if (order.paymentStatus === 'Settlement') order.status = 'Completed';
     } else if (mappedStatus.orderPayment === 'failed' || mappedStatus.orderPayment === 'refunded') {
       order.paymentStatus = 'Failed';
       order.status = 'Canceled';

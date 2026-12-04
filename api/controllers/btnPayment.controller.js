@@ -161,26 +161,38 @@ export const generateBtnQris = async (req, res) => {
       }
 
       // Keep the internal order reference separate from BTN's sanitized partner reference.
-      const payment = new Payment({
-        order_id: order.order_id,
-        payment_code: partnerReferenceNo,
-        transaction_id: result.referenceNo,
-        method: 'BTN_QRIS',
-        method_type: 'BTN',
-        status: 'pending',
-        paymentType: 'Full',
-        amount: amountValue,
-        totalAmount: amountValue,
-        remainingAmount: amountValue,
-        raw_response: result
-      });
-      await payment.save();
+      const payment = await Payment.findOneAndUpdate(
+        {
+          order_id: order.order_id,
+          method: 'BTN_QRIS',
+          status: 'pending'
+        },
+        {
+          $set: {
+            payment_code: partnerReferenceNo,
+            transaction_id: result.referenceNo,
+            method_type: 'BTN',
+            paymentType: 'Full',
+            amount: amountValue,
+            totalAmount: amountValue,
+            remainingAmount: amountValue,
+            raw_response: result
+          },
+          $setOnInsert: {
+            order_id: order.order_id,
+            method: 'BTN_QRIS',
+            status: 'pending'
+          }
+        },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
 
       // Update the order with payment reference so we know it's pending BTN QRIS
       await Order.findOneAndUpdate(
         { _id: order._id },
         {
           $set: {
+            status: 'Pending',
             paymentStatus: 'Pending',
             paymentMethod: 'QRIS',
             'paymentDetails.referenceNo': result.referenceNo,
