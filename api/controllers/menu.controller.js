@@ -598,6 +598,12 @@ export const getMenuItems = async (req, res) => {
 
     // 4) Buat pipeline untuk aggregation
     const aggregationPipeline = [
+      {
+        $match: {
+          isActive: { $ne: false }
+        }
+      },
+
       // Lookup untuk recipes
       {
         $lookup: {
@@ -649,17 +655,6 @@ export const getMenuItems = async (req, res) => {
                 ...(warehouseId && mongoose.Types.ObjectId.isValid(warehouseId)
                   ? { warehouseId: new mongoose.Types.ObjectId(warehouseId) }
                   : {}),
-                // Filter: hanya ambil yang memiliki stock (calculatedStock > 0 atau manualStock > 0)
-                $or: [
-                  { calculatedStock: { $gt: 0 } },
-                  { manualStock: { $gt: 0 } },
-                  {
-                    $and: [
-                      { manualStock: { $ne: null } },
-                      { manualStock: { $gt: 0 } }
-                    ]
-                  }
-                ]
               }
             },
             {
@@ -678,22 +673,6 @@ export const getMenuItems = async (req, res) => {
             }
           ],
           as: "stockInfo"
-        }
-      },
-
-      // Filter: hanya menu yang memiliki stock di warehouse
-      {
-        $match: {
-          $or: [
-            { "stockInfo.calculatedStock": { $gt: 0 } },
-            { "stockInfo.manualStock": { $gt: 0 } },
-            {
-              $and: [
-                { "stockInfo.manualStock": { $ne: null } },
-                { "stockInfo.manualStock": { $gt: 0 } }
-              ]
-            }
-          ]
         }
       },
 
@@ -778,7 +757,7 @@ export const getMenuItems = async (req, res) => {
 
       // prioritas manual > calculated
       const effectiveStock =
-        (safeManualStock !== null && safeManualStock !== undefined && safeManualStock !== 0)
+        (safeManualStock !== null && safeManualStock !== undefined)
           ? safeManualStock
           : safeCalculatedStock;
 
@@ -788,13 +767,13 @@ export const getMenuItems = async (req, res) => {
       const lastAdjustedAt = stockData?.lastAdjustedAt || null;
 
       const stockSource =
-        (safeManualStock !== null && safeManualStock !== undefined && safeManualStock !== 0)
+        (safeManualStock !== null && safeManualStock !== undefined)
           ? 'manual'
           : 'calculated';
 
       // Hitung total stock dari semua warehouses
       const totalStockAcrossWarehouses = item.allStockInfo?.reduce((total, stock) => {
-        const stockValue = stock.manualStock !== null && stock.manualStock !== undefined && stock.manualStock > 0
+        const stockValue = stock.manualStock !== null && stock.manualStock !== undefined
           ? stock.manualStock
           : stock.calculatedStock || 0;
         return total + stockValue;
@@ -880,7 +859,7 @@ export const getMenuItems = async (req, res) => {
             warehouseName: stock.warehouse?.name,
             calculatedStock: stock.calculatedStock || 0,
             manualStock: stock.manualStock,
-            effectiveStock: stock.manualStock !== null && stock.manualStock !== undefined && stock.manualStock > 0
+            effectiveStock: stock.manualStock !== null && stock.manualStock !== undefined
               ? stock.manualStock
               : stock.calculatedStock || 0,
             lastCalculatedAt: stock.lastCalculatedAt,
@@ -907,7 +886,7 @@ export const getMenuItems = async (req, res) => {
         isActive: item.isActive,
         hasRecipe: Array.isArray(item.recipe) && item.recipe.length > 0,
         recipeCount: Array.isArray(item.recipe) ? item.recipe.length : 0,
-        hasManualStock: (safeManualStock !== null && safeManualStock !== undefined && safeManualStock > 0),
+        hasManualStock: (safeManualStock !== null && safeManualStock !== undefined),
         promotions: {
           hasPromo: appliedPromos.length > 0,
           activePromos: appliedPromos,

@@ -65,11 +65,21 @@ export const verifyOTP = async (req, res, next) => {
 };
 
 export const signup = async (req, res, next) => {
-  const { username, email, password, phone } = req.body;
+  const { username, password, phone } = req.body;
+  const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
 
   try {
     if (!username || !email || !password) {
       return next(errorHandler(400, "Username, email, and password are required"));
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return next(errorHandler(400, "A valid email address is required"));
+    }
+    const existingUser = await User.findOne({
+      email: new RegExp(`^${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+    });
+    if (existingUser) {
+      return next(errorHandler(409, "An account with this email already exists"));
     }
 
     // Hash password
@@ -89,7 +99,7 @@ export const signup = async (req, res, next) => {
       password: hashedPassword,
       role: customerRole._id,  // 🔑 pakai ObjectId dari role
       authType: "local",       // set default authType
-      loyaltyPoints: 0,
+      loyaltyPoints: 20,
     });
 
     const savedUser = await newUser.save();
@@ -308,7 +318,13 @@ export const googleAuth = async (req, res) => {
     // });
 
     const payload = ticket.getPayload();
-    const { email, name, picture } = payload;
+    const { name, picture } = payload;
+    const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
+    const hasVerifiedEmail = payload.email_verified === true &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    if (!email) {
+      return res.status(400).json({ message: 'A valid Google email is required' });
+    }
     const phone = typeof bodyPhone === "string" ? bodyPhone.trim() : "";
 
     // Cari role default "customer"
@@ -319,7 +335,7 @@ export const googleAuth = async (req, res) => {
         .json({ message: "Default role 'customer' not found. Please seed roles first." });
     }
 
-    let user = await User.findOne({ email }).populate("role");
+    let user = await User.findOne({ email: new RegExp(`^${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }).populate("role");
 
     if (!user) {
       user = new User({
@@ -330,6 +346,7 @@ export const googleAuth = async (req, res) => {
         profilePicture: picture,
         role: customerRole._id,  // 🔑 simpan ObjectId
         authType: "google",
+        loyaltyPoints: hasVerifiedEmail ? 20 : 0,
       });
       await user.save();
     } else {

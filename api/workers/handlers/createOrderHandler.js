@@ -1,6 +1,7 @@
 import { MenuItem } from '../../models/MenuItem.model.js';
 import { TaxAndService } from '../../models/TaxAndService.model.js';
 import { Order } from '../../models/order.model.js';
+import User from '../../models/user.model.js';
 import Recipe from '../../models/modul_menu/Recipe.model.js';
 import { checkAutoPromos, checkManualPromo, checkVoucher } from '../../helpers/promo.helper.js';
 import { calculateLoyaltyPoints, redeemLoyaltyPoints } from '../../helpers/loyalty.helper.js';
@@ -286,6 +287,7 @@ async function createOrderWithSimpleTransaction({
       customerId,
       loyaltyPointsToRedeem,
       customAmountItems,
+      customDiscountDetails: orderData.customDiscountDetails,
       appliedPromos
     }, useTransaction ? session : null);
 
@@ -451,7 +453,7 @@ async function createOrderWithSimpleTransaction({
     }
 
     // ✅ NEW: Apply order-level custom discount (from Flutter)
-    const orderLevelCustomDiscount = orderData.customDiscountDetails?.isActive
+    let orderLevelCustomDiscount = orderData.customDiscountDetails?.isActive
       ? (orderData.customDiscountDetails.discountAmount || 0)
       : (cleanOrderData.discounts?.customDiscount || 0);
 
@@ -819,6 +821,7 @@ export async function processOrderItems({
   customerId,
   loyaltyPointsToRedeem,
   customAmountItems,
+  customDiscountDetails,
   appliedPromos = []
 }, session) {
 
@@ -920,6 +923,9 @@ export async function processOrderItems({
   let loyaltyPointsUsed = 0;
   let loyaltyPointsEarned = 0;
   let loyaltyDetails = null;
+  const isEligibleForWebLoyalty = source === 'Web' &&
+    customerId &&
+    mongoose.Types.ObjectId.isValid(customerId);
 
   const isEligibleForLoyalty = customerId &&
     mongoose.Types.ObjectId.isValid(customerId) &&
@@ -1102,7 +1108,30 @@ export async function processOrderItems({
   }
 
   // LOYALTY POINTS EARNED (setelah semua diskon)
-  if (isEligibleForLoyalty) {
+  if (isEligibleForWebLoyalty) {
+    const orderDiscount = customDiscountDetails?.isActive
+      ? Math.max(0, Number(customDiscountDetails.discountAmount) || 0)
+      : 0;
+    const eligibleAmountForLoyalty = Math.max(0, totalAfterAllDiscounts - orderDiscount);
+    if (eligibleAmountForLoyalty >= 75000) {
+      loyaltyPointsEarned = Math.floor((eligibleAmountForLoyalty * 0.01) / 50);
+    }
+    if (loyaltyPointsEarned > 0) {
+      const updatedUser = await User.findByIdAndUpdate(
+        customerId,
+        { $inc: { loyaltyPoints: loyaltyPointsEarned } },
+        { new: true, session }
+      );
+      if (!updatedUser) {
+        throw new Error(`Customer ${customerId} not found while awarding web loyalty points`);
+      }
+      loyaltyDetails = {
+        eligibleAmount: eligibleAmountForLoyalty,
+        pointsEarned: loyaltyPointsEarned,
+        currentPoints: updatedUser.loyaltyPoints
+      };
+    }
+  } else if (isEligibleForLoyalty) {
     try {
       const eligibleAmountForLoyalty = totalAfterAllDiscounts;
       const pointsResult = await calculateLoyaltyPoints(
@@ -1176,7 +1205,7 @@ export async function processOrderItems({
       appliedVoucher: promotionResults.voucher
     },
     selectedPromos: selectedPromoResult.appliedPromos,  // ✅ NEW: return selected promos
-    loyalty: isEligibleForLoyalty ? {
+    loyalty: (isEligibleForLoyalty || isEligibleForWebLoyalty) ? {
       pointsUsed: loyaltyPointsUsed,
       pointsEarned: loyaltyPointsEarned,
       discountAmount: loyaltyDiscount,

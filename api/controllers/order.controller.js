@@ -35,6 +35,7 @@ import { PrintLogger } from '../services/print-logger.service.js';
 import { generateCashierOrderId } from '../helpers/orderIdGenerator.js';
 import btnQrisService from '../services/btnQris.service.js';
 import { normalizeBtnPartnerReferenceNo } from '../utils/btnQrisReference.js';
+import AppConfig from '../models/AppConfig.model.js';
 
 const generateQRIS = (partnerReferenceNo, amount) => {
   const normalizedReference = normalizeBtnPartnerReferenceNo(partnerReferenceNo);
@@ -43,6 +44,31 @@ const generateQRIS = (partnerReferenceNo, amount) => {
   }
   return btnQrisService.generateQR(normalizedReference, amount);
 };
+
+async function getPaymentGatewaySettings() {
+  const configs = await AppConfig.getAllConfigs();
+  return {
+    midtransEnabled: configs.midtransEnabled ?? true,
+    btnQrisEnabled: configs.btnQrisEnabled ?? true,
+    cashierQrisGateway: configs.cashierQrisGateway ?? 'btn',
+    webOrderQrisGateway: configs.webOrderQrisGateway ?? 'btn'
+  };
+}
+
+function resolveChannelQrisGateway(channel, preferredGateway, settings) {
+  const { midtransEnabled, btnQrisEnabled } = settings;
+  if (!midtransEnabled && !btnQrisEnabled) {
+    throw new Error('Semua payment gateway QRIS (Midtrans & QR API BTN) sedang dinonaktifkan.');
+  }
+  if (btnQrisEnabled && !midtransEnabled) return 'btn';
+  if (midtransEnabled && !btnQrisEnabled) return 'midtrans';
+  if (preferredGateway === 'btn' || preferredGateway === 'midtrans') return preferredGateway;
+
+  const channelGateway = channel === 'web_order'
+    ? settings.webOrderQrisGateway
+    : settings.cashierQrisGateway;
+  return channelGateway === 'midtrans' ? 'midtrans' : 'btn';
+}
 
 const calculateTaxAndService = async (subtotal, outlet, isReservation, isOpenBill) => {
   try {
@@ -4415,6 +4441,16 @@ const processCashierOrderDirect = async ({
   validated.device_id = device_id;
   validated.customerId = customerId;
   validated.loyaltyPointsToRedeem = loyaltyPointsToRedeem;
+  if (req.body.customDiscountDetails?.isActive) {
+    validated.customDiscountDetails = {
+      isActive: true,
+      discountType: req.body.customDiscountDetails.discountType || 'nominal',
+      discountValue: Number(req.body.customDiscountDetails.discountValue) || 0,
+      discountAmount: Number(req.body.customDiscountDetails.discountAmount) || 0,
+      reason: req.body.customDiscountDetails.reason || 'Manual Discount',
+      appliedAt: req.body.customDiscountDetails.appliedAt || new Date()
+    };
+  }
   validated.cashierId = cashierId;
   validated.isSplitPayment = isSplitPayment; // ✅ Ensure isSplitPayment is set
 
@@ -4661,6 +4697,16 @@ const processWebAppOrder = async ({
   validated.device_id = device_id;
   validated.customerId = customerId;
   validated.loyaltyPointsToRedeem = loyaltyPointsToRedeem;
+  if (req.body.customDiscountDetails?.isActive) {
+    validated.customDiscountDetails = {
+      isActive: true,
+      discountType: req.body.customDiscountDetails.discountType || 'nominal',
+      discountValue: Number(req.body.customDiscountDetails.discountValue) || 0,
+      discountAmount: Number(req.body.customDiscountDetails.discountAmount) || 0,
+      reason: req.body.customDiscountDetails.reason || 'Web Member Discount',
+      appliedAt: req.body.customDiscountDetails.appliedAt || new Date()
+    };
+  }
 
   if (source === 'App') {
     validated.delivery_option = delivery_option || 'pickup';
@@ -4772,12 +4818,76 @@ const processWebAppOrder = async ({
       };
     } else {
       const paymentAmount = grandTotalAfterTax;
-      const paymentMethod = Array.isArray(validatedPaymentDetails)
-          ? validatedPaymentDetails[0]?.method || 'other'
-          : validatedPaymentDetails?.method || 'other';
+      const requestedPayment = Array.isArray(validatedPaymentDetails)
+        ? validatedPaymentDetails[0]
+        : validatedPaymentDetails;
+      const paymentMethod = requestedPayment?.method || 'other';
+      const requestedMethod = paymentMethod.toLowerCase();
+      const requestedGateway = typeof requestedPayment?.gateway === 'string'
+        ? requestedPayment.gateway.toLowerCase()
+        : '';
+      const requestedType = requestedPayment?.method_type?.toLowerCase();
+      const isQrisMethod = ['qris', 'btn', 'bsi', 'bjb', 'mandiri'].includes(requestedMethod) ||
+        ['btn', 'bsi', 'bjb', 'mandiri'].includes(requestedType);
+      const preferredGateway = requestedType === 'btn' || requestedMethod === 'btn' ||
+          ['btn', 'btn_qris'].includes(requestedGateway)
+        ? 'btn'
+        : ['snap', 'midtrans', 'midtrans_snap'].includes(requestedGateway) ||
+            requestedType === 'midtrans_snap'
+          ? 'midtrans'
+          : null;
+      const gatewaySettings = await getPaymentGatewaySettings();
+      const selectedGateway = isQrisMethod
+        ? resolveChannelQrisGateway('cashier', preferredGateway, gatewaySettings)
+        : 'midtrans';
 
       let midtransRes;
-      if (validatedPaymentDetails?.gateway === 'snap') {
+      if (selectedGateway === 'btn') {
+        const paymentCode = generateBtnPartnerReferenceNo();
+        const btnResponse = await generateQRIS(paymentCode, Number(paymentAmount));
+        if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
+          throw new Error(btnResponse.responseMessage || 'BTN did not return a valid QR code');
+        }
+        const actions = [{
+          name: 'generate-qr-code',
+          method: 'GET',
+          url: await QRCode.toDataURL(btnResponse.qrContent)
+        }];
+        const payment = await Payment.create({
+          order_id: orderId,
+          payment_code: paymentCode,
+          transaction_id: btnResponse.referenceNo,
+          method: 'qris',
+          method_type: 'btn',
+          status: 'pending',
+          paymentType: 'Full',
+          amount: Number(paymentAmount),
+          totalAmount: Number(paymentAmount),
+          remainingAmount: Number(paymentAmount),
+          actions,
+          raw_response: btnResponse
+        });
+        await Order.updateOne(
+          { order_id: orderId },
+          {
+            $set: { paymentStatus: 'Pending', paymentMethod: 'QRIS' },
+            $addToSet: { payment_ids: payment._id }
+          }
+        );
+        midtransRes = {
+          transaction_id: btnResponse.referenceNo,
+          transaction_status: 'pending',
+          actions,
+          qr_string: btnResponse.qrContent,
+          partnerReferenceNo: btnResponse.partnerReferenceNo || paymentCode,
+          paymentId: payment._id,
+          gateway: 'btn_qris',
+          raw_response: btnResponse
+        };
+      } else if (validatedPaymentDetails?.gateway === 'snap') {
+        if (!gatewaySettings.midtransEnabled) {
+          throw new Error('Pembayaran Midtrans sedang dinonaktifkan.');
+        }
         const customer = {
           name: user || 'Customer',
           email: contact?.email || '',
@@ -4812,54 +4922,14 @@ const processWebAppOrder = async ({
           }
         );
         midtransRes.paymentId = payment._id;
-      } else if (['btn', 'bsi', 'bjb', 'mandiri'].includes(paymentMethod.toLowerCase()) ||
-         (paymentMethod.toLowerCase() === 'qris' && ['btn', 'bsi', 'bjb', 'mandiri'].some(b => validatedPaymentDetails?.method_type?.toLowerCase() === b))) {
-        const paymentCode = generateBtnPartnerReferenceNo();
-        const btnResponse = await generateQRIS(paymentCode, Number(paymentAmount));
-        if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
-          throw new Error(btnResponse.responseMessage || 'BTN did not return a valid QR code');
-        }
-        const actions = [{
-          name: 'generate-qr-code',
-          method: 'GET',
-          url: await QRCode.toDataURL(btnResponse.qrContent)
-        }];
-        const payment = await Payment.create({
-          order_id: orderId,
-          payment_code: paymentCode,
-          transaction_id: btnResponse.referenceNo,
-          method: 'qris',
-          method_type: validatedPaymentDetails?.method_type || paymentMethod,
-          status: 'pending',
-          paymentType: 'Full',
-          amount: Number(paymentAmount),
-          totalAmount: Number(paymentAmount),
-          remainingAmount: 0,
-          actions,
-          raw_response: btnResponse
-        });
-        await Order.updateOne(
-          { order_id: orderId },
-          {
-            $set: { paymentStatus: 'Pending', paymentMethod: 'QRIS' },
-            $addToSet: { payment_ids: payment._id }
-          }
-        );
-
-        midtransRes = {
-          transaction_id: btnResponse.referenceNo,
-          transaction_status: 'pending',
-          actions,
-          qr_string: btnResponse.qrContent,
-          partnerReferenceNo: btnResponse.partnerReferenceNo || paymentCode,
-          paymentId: payment._id,
-          raw_response: btnResponse
-        };
       } else {
+        if (!gatewaySettings.midtransEnabled) {
+          throw new Error('Pembayaran Midtrans sedang dinonaktifkan.');
+        }
         midtransRes = await createMidtransCoreTransaction(
           orderId,
           Number(paymentAmount),
-          paymentMethod
+          isQrisMethod ? 'qris' : paymentMethod
         );
       }
 
@@ -4868,6 +4938,11 @@ const processWebAppOrder = async ({
         data: {
           ...baseResponse,
           status: 'waiting_payment',
+          gateway: midtransRes.gateway || (selectedGateway === 'btn'
+            ? 'btn_qris'
+            : midtransRes.redirect_url
+              ? 'midtrans_snap'
+              : 'midtrans_core'),
           midtrans: midtransRes,
           delivery_option: delivery_option || 'pickup',
           ...(orderResult.loyalty?.isApplied && { loyalty: orderResult.loyalty }),
@@ -4880,6 +4955,34 @@ const processWebAppOrder = async ({
   // Handle Web orders
   if (source === 'Web') {
     const newOrder = await Order.findOne({ order_id: orderId });
+    const isCashPayment = validatedPaymentDetails?.method?.toLowerCase() === 'cash';
+    let gatewaySettings = null;
+    let selectedGateway = null;
+    let requestedMethod = 'qris';
+
+    if (!isCashPayment) {
+      gatewaySettings = await getPaymentGatewaySettings();
+      requestedMethod = (validatedPaymentDetails?.method || 'qris').toLowerCase();
+      const requestedType = validatedPaymentDetails?.method_type?.toLowerCase();
+      const requestedGateway = typeof validatedPaymentDetails?.gateway === 'string'
+        ? validatedPaymentDetails.gateway.toLowerCase()
+        : '';
+      const preferredGateway =
+        requestedType === 'btn' || requestedMethod === 'btn' ||
+          ['btn', 'btn_qris'].includes(requestedGateway)
+          ? 'btn'
+          : ['snap', 'midtrans', 'midtrans_snap'].includes(requestedGateway) ||
+              requestedType === 'midtrans_snap'
+            ? 'midtrans'
+            : null;
+      selectedGateway =
+        requestedMethod === 'qris' || requestedMethod === 'btn'
+          ? resolveChannelQrisGateway('web_order', preferredGateway, gatewaySettings)
+          : 'midtrans';
+      if (selectedGateway === 'midtrans' && !gatewaySettings.midtransEnabled) {
+        throw new Error('Pembayaran Midtrans sedang dinonaktifkan.');
+      }
+    }
 
     const paymentData = {
       order_id: orderId,
@@ -4894,8 +4997,6 @@ const processWebAppOrder = async ({
     };
 
     const payment = await Payment.create(paymentData);
-
-    const isCashPayment = validatedPaymentDetails?.method?.toLowerCase() === 'cash';
 
     if (isCashPayment) {
       await broadcastCashOrderToKitchen({
@@ -4927,15 +5028,66 @@ const processWebAppOrder = async ({
 
       const paymentAmount = grandTotalAfterTax;
 
+      if (selectedGateway === 'btn') {
+        const paymentCode = generateBtnPartnerReferenceNo();
+        const btnResponse = await generateQRIS(paymentCode, Number(paymentAmount));
+        if (!btnResponse.responseCode?.startsWith('200') || !btnResponse.qrContent) {
+          throw new Error(btnResponse.responseMessage || 'BTN did not return a valid QR code');
+        }
+
+        const actions = [{
+          name: 'generate-qr-code',
+          method: 'GET',
+          url: await QRCode.toDataURL(btnResponse.qrContent)
+        }];
+        await Payment.findByIdAndUpdate(payment._id, {
+          payment_code: paymentCode,
+          transaction_id: btnResponse.referenceNo,
+          method: 'qris',
+          method_type: 'btn',
+          status: 'pending',
+          amount: paymentAmount,
+          totalAmount: paymentAmount,
+          remainingAmount: paymentAmount,
+          actions,
+          raw_response: btnResponse,
+          updatedAt: new Date()
+        });
+        await Order.updateOne(
+          { order_id: orderId },
+          { $set: { paymentStatus: 'Pending', paymentMethod: 'QRIS' } }
+        );
+
+        return {
+          type: 'web_payment_order',
+          data: {
+            ...baseResponse,
+            status: 'waiting_payment',
+            gateway: 'btn_qris',
+            paymentId: payment._id,
+            payment_code: paymentCode,
+            partnerReferenceNo: btnResponse.partnerReferenceNo || paymentCode,
+            qr_string: btnResponse.qrContent,
+            actions,
+            ...(orderResult.loyalty?.isApplied && { loyalty: orderResult.loyalty })
+          }
+        };
+      }
+
+      const callbackUrls = req.body.callbackUrls || req.body.redirectUrl;
       const midtransRes = await createMidtransSnapTransaction(
         orderId,
         Number(paymentAmount),
         customerData,
-        validatedPaymentDetails?.method || 'other'
+        ['qris', 'btn'].includes(requestedMethod)
+          ? 'qris'
+          : validatedPaymentDetails?.method || 'other',
+        callbackUrls
       );
 
       await Payment.findByIdAndUpdate(payment._id, {
         transaction_id: midtransRes.transaction_id || payment.transaction_id,
+        method_type: 'midtrans_snap',
         midtransRedirectUrl: midtransRes.redirect_url,
         status: 'pending',
         amount: paymentAmount,
@@ -4949,6 +5101,7 @@ const processWebAppOrder = async ({
         data: {
           ...baseResponse,
           status: 'waiting_payment',
+          gateway: 'midtrans_snap',
           snapToken: midtransRes.token,
           redirectUrl: midtransRes.redirect_url,
           paymentId: payment._id,

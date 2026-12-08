@@ -7,6 +7,8 @@ const UserSchema = new mongoose.Schema({
   },
   email: {
     type: String,
+    lowercase: true,
+    trim: true,
     required: function () {
       return this.role === "customer"; // hanya wajib kalau role = customer
     },

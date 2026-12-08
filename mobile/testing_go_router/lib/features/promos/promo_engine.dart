@@ -229,11 +229,9 @@ class PromoEngine {
       return false;
     }
 
-    // Check apakah semua produk bundle ada di order (exclude custom discounted items)
-    final eligibleItems = _getEligibleItems(order);
-
     for (final bundleItem in promo.conditions.bundleProducts) {
-      final found = eligibleItems.where((item) {
+      if (bundleItem.quantity <= 0) return false;
+      final found = order.items.where((item) {
         return item.menuItem.id == bundleItem.product.id;
       });
 
@@ -451,6 +449,7 @@ class PromoEngine {
     final bundlePrice = promo.bundlePrice ?? 0;
     final affectedItems = <AffectedItemModel>[];
     var totalOriginal = 0;
+    final bundleProductSubtotals = <int>[];
 
     debugPrint('🎁 Checking bundling promo: ${promo.name}');
     debugPrint(
@@ -461,20 +460,20 @@ class PromoEngine {
     var minSets = 999999;
 
     for (final bundleItem in promo.conditions.bundleProducts) {
-      // Use eligible items
-      final matchingItems = _getEligibleItems(
-        order,
-      ).where((item) => item.menuItem.id == bundleItem.product.id);
-
-      if (matchingItems.isEmpty) {
-        debugPrint('❌ Item not found in cart: ${bundleItem.product.name}');
-        return null;
-      }
+      if (bundleItem.quantity <= 0) return null;
+      final matchingItems = order.items.where(
+        (item) => item.menuItem.id == bundleItem.product.id,
+      );
 
       final totalQty = matchingItems.fold(
         0,
         (sum, item) => sum + item.quantity,
       );
+      if (totalQty == 0) {
+        debugPrint('❌ Item not found in cart: ${bundleItem.product.name}');
+        return null;
+      }
+
       final sets = totalQty ~/ bundleItem.quantity;
 
       debugPrint(
@@ -493,23 +492,40 @@ class PromoEngine {
 
     // Apply discount untuk items dalam bundle
     for (final bundleItem in promo.conditions.bundleProducts) {
-      // Use eligible items
-      final matchingItems = _getEligibleItems(
-        order,
-      ).where((item) => item.menuItem.id == bundleItem.product.id);
-
-      if (matchingItems.isEmpty) continue;
-
-      final item = matchingItems.first;
       final qtyInBundle = bundleItem.quantity * minSets;
-      final pricePerItem = item.subtotal ~/ item.quantity;
-      final originalSubtotal = pricePerItem * qtyInBundle;
-      totalOriginal += originalSubtotal;
+      var quantityRemaining = qtyInBundle;
+      var originalSubtotal = 0;
+      var itemCustomDiscount = 0;
+      final matchingItems = order.items.where(
+        (item) => item.menuItem.id == bundleItem.product.id,
+      );
+
+      for (final item in matchingItems) {
+        if (quantityRemaining == 0) break;
+        if (item.quantity <= 0) continue;
+        final quantityUsed =
+            quantityRemaining < item.quantity
+                ? quantityRemaining
+                : item.quantity;
+        final pricePerItem = item.subtotal ~/ item.quantity;
+        originalSubtotal += pricePerItem * quantityUsed;
+        final lineDiscount = item.customDiscount?.discountAmount ?? 0;
+        itemCustomDiscount +=
+            (lineDiscount * quantityUsed / item.quantity).round();
+        quantityRemaining -= quantityUsed;
+      }
+
+      final discountableSubtotal =
+          (originalSubtotal - itemCustomDiscount)
+              .clamp(0, originalSubtotal)
+              .toInt();
+      bundleProductSubtotals.add(discountableSubtotal);
+      totalOriginal += discountableSubtotal;
 
       affectedItems.add(
         AffectedItemModel(
-          menuItem: item.menuItem.id,
-          menuItemName: item.menuItem.name ?? 'Produk tidak ada',
+          menuItem: bundleItem.product.id,
+          menuItemName: bundleItem.product.name,
           quantity: qtyInBundle,
           originalSubtotal: originalSubtotal,
           discountAmount: 0, // Akan dihitung total
@@ -519,16 +535,26 @@ class PromoEngine {
     }
 
     final totalBundlePrice = bundlePrice * minSets;
-    final totalDiscount = totalOriginal - totalBundlePrice;
+    final totalDiscount =
+        (totalOriginal - totalBundlePrice).clamp(0, totalOriginal).toInt();
+    if (totalDiscount <= 0 || totalOriginal <= 0) {
+      debugPrint('❌ Bundle price does not discount the selected items');
+      return null;
+    }
 
     debugPrint(
       '💰 Original: $totalOriginal, Bundle: $totalBundlePrice, Discount: $totalDiscount',
     );
 
     // Update discount amount proportionally
+    var allocatedDiscount = 0;
     for (var i = 0; i < affectedItems.length; i++) {
-      final ratio = (affectedItems[i].originalSubtotal ?? 0) / totalOriginal;
-      final itemDiscount = (totalDiscount * ratio).round();
+      final itemDiscount =
+          i == affectedItems.length - 1
+              ? totalDiscount - allocatedDiscount
+              : (totalDiscount * bundleProductSubtotals[i] / totalOriginal)
+                  .round();
+      allocatedDiscount += itemDiscount;
 
       affectedItems[i] = affectedItems[i].copyWith(
         discountAmount: itemDiscount,

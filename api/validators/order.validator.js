@@ -203,7 +203,8 @@ export async function createMidtransCoreTransaction(orderId, amount, paymentMeth
 /**
  * Buat transaksi Midtrans untuk Web (Snap API)
  */
-export async function createMidtransSnapTransaction(orderId, amount, customer, paymentMethod) {
+export async function createMidtransSnapTransaction(orderId, amount, customer, paymentMethod, callbackUrls) {
+  const callbacks = resolveMidtransCallbackUrls(callbackUrls);
   const parameter = {
     transaction_details: {
       order_id: orderId,
@@ -234,11 +235,7 @@ export async function createMidtransSnapTransaction(orderId, amount, customer, p
     },
 
     // ✅ TAMBAHAN: Callbacks untuk update status
-    callbacks: {
-      finish: `https://order.barajacoffee.com/order-status.php`,
-      error: `https://order.barajacoffee.com/order-status.php`,
-      pending: `https://order.barajacoffee.com/order-status.php`
-    }
+    callbacks
   };
 
   try {
@@ -256,6 +253,7 @@ function getMidtransPaymentMethods(paymentMethod) {
   switch (paymentMethod) {
     case 'qris':
       return [
+        'other_qris',
         'qris', // QRIS universal
         'gopay', // GoPay (termasuk QR)
         'shopeepay' // ShopeePay (termasuk QR)
@@ -270,7 +268,46 @@ function getMidtransPaymentMethods(paymentMethod) {
         'qris'
       ];
 
+    default:
+      return undefined;
   }
+}
+
+function resolveMidtransCallbackUrls(callbackUrls) {
+  const defaultUrl = 'https://order.barajacoffee.com/order-status.php';
+  const defaults = { finish: defaultUrl, error: defaultUrl, pending: defaultUrl };
+  if (callbackUrls === undefined || callbackUrls === null) return defaults;
+
+  const supplied = typeof callbackUrls === 'string'
+    ? { finish: callbackUrls, error: callbackUrls, pending: callbackUrls }
+    : callbackUrls;
+  if (!supplied || typeof supplied !== 'object' || Array.isArray(supplied)) {
+    throw new Error('Midtrans callback URLs must be a URL string or an object');
+  }
+
+  const allowedDomains = ['barajacoffee.com', 'barajacoffee.site'];
+  const validateUrl = (value) => {
+    let url;
+    try {
+      url = new URL(value);
+    } catch {
+      throw new Error('Midtrans callback URL must be an absolute HTTPS URL');
+    }
+
+    const isAllowedDomain = allowedDomains.some(domain =>
+      url.hostname === domain || url.hostname.endsWith(`.${domain}`)
+    );
+    if (url.protocol !== 'https:' || !isAllowedDomain || url.username || url.password) {
+      throw new Error('Midtrans callback URL must use an allowed Baraja HTTPS domain');
+    }
+    return url.toString();
+  };
+
+  return {
+    finish: supplied.finish === undefined ? defaultUrl : validateUrl(supplied.finish),
+    error: supplied.error === undefined ? defaultUrl : validateUrl(supplied.error),
+    pending: supplied.pending === undefined ? defaultUrl : validateUrl(supplied.pending)
+  };
 }
 
 // ✅ TAMBAHAN: Function untuk handle QRIS khusus

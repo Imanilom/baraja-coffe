@@ -5,6 +5,7 @@ Baraja Coffee adalah platform operasional restoran/kafe dengan API Node.js/Expre
 ## Dokumentasi
 
 - [Peta fitur, modul, dan integrasi Baraja Store](./docs/BARAJA_COFFEE_FEATURES_AND_STORE_INTEGRATION.md)
+- [Persiapan production BTN QRIS](./docs/BTN_QRIS_PRODUCTION_HANDOFF.md)
 - [Peta fitur dan integrasi di Baraja Store](../baraja-storee/docs/BARAJA_STORE_FEATURES_AND_COFFEE_INTEGRATION.md)
 - [Kontrak dan alur receiving integration](./docs/receiving-integration/integration-api.md)
 - [OAuth laporan penjualan](./docs/BARAJA_STORE_OAUTH.md)

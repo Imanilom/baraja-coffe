@@ -626,7 +626,7 @@ class OrderDetailNotifier extends StateNotifier<OrderDetailModel?> {
   }
 
   /// Apply promo group (untuk bundling/paket)
-  Future<void> applyPromoGroup(PromoGroupModel group) async {
+  Future<bool> applyPromoGroup(PromoGroupModel group) async {
     if (state == null) {
       initializeOrder(orderType: OrderTypeModel.dineIn);
     }
@@ -665,7 +665,7 @@ class OrderDetailNotifier extends StateNotifier<OrderDetailModel?> {
 
     if (items.isEmpty) {
       debugPrint('❌ No items to add from promo group');
-      return;
+      return false;
     }
 
     debugPrint('📦 Adding ${items.length} items from promo group');
@@ -702,6 +702,10 @@ class OrderDetailNotifier extends StateNotifier<OrderDetailModel?> {
     await _recalculateAll();
 
     debugPrint('✅ Promo group applied successfully');
+    return state?.appliedPromos?.any(
+          (promo) => promo.promoId == group.promoId,
+        ) ==
+        true;
   }
 
   /// Auto-select eligible promos
@@ -993,14 +997,15 @@ class OrderDetailNotifier extends StateNotifier<OrderDetailModel?> {
       try {
         final device = await HiveService.getDevice();
         final deviceId = device?.deviceId ?? device?.id ?? 'kasir-1';
-        
-        final cartItemsJson = orderAfterPromo.items.map((item) {
-          return {
-            'name': item.menuItem.name,
-            'price': item.menuItem.originalPrice ?? 0,
-            'quantity': item.quantity,
-          };
-        }).toList();
+
+        final cartItemsJson =
+            orderAfterPromo.items.map((item) {
+              return {
+                'name': item.menuItem.name,
+                'price': item.menuItem.originalPrice ?? 0,
+                'quantity': item.quantity,
+              };
+            }).toList();
 
         await customerDisplayService.syncCart(
           deviceId: deviceId,

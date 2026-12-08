@@ -175,12 +175,11 @@ async function applySelectedBundling(promo, orderItems, bundleSets, alreadyUsedI
 
         const productId = bundleProduct.product._id.toString();
 
-        // Cari item di keranjang
-        const cartItem = orderItems.find(item =>
+        const matchingCartItems = orderItems.filter(item =>
             item.menuItem && item.menuItem.toString() === productId
         );
 
-        if (!cartItem) {
+        if (matchingCartItems.length === 0) {
             console.log('❌ Missing product in cart:', bundleProduct.product.name);
             return {
                 applied: false,
@@ -195,7 +194,11 @@ async function applySelectedBundling(promo, orderItems, bundleSets, alreadyUsedI
         );
 
         const alreadyUsedQuantity = alreadyUsed ? alreadyUsed.quantityUsed : 0;
-        const availableQuantity = cartItem.quantity - alreadyUsedQuantity;
+        const totalCartQuantity = matchingCartItems.reduce(
+            (sum, item) => sum + (Number(item.quantity) || 0),
+            0
+        );
+        const availableQuantity = totalCartQuantity - alreadyUsedQuantity;
         const requiredQuantity = bundleProduct.quantity * bundleSets;
 
         if (availableQuantity < requiredQuantity) {
@@ -226,30 +229,77 @@ async function applySelectedBundling(promo, orderItems, bundleSets, alreadyUsedI
         };
     }
 
-    // Hitung total discount
+    // Hitung harga aktual item, termasuk topping/add-on, sebelum menentukan diskon paket.
     let originalBundlePrice = 0;
+    let bundlePriceAfterItemDiscounts = 0;
     const productDetails = [];
+    const pricedProducts = [];
 
     for (const bundleProduct of bundleProducts) {
-        const productTotal = bundleProduct.product.price * bundleProduct.quantity * actualSets;
+        const productId = bundleProduct.product._id.toString();
+        const quantityUsed = bundleProduct.quantity * actualSets;
+        const alreadyUsed = alreadyUsedItems.find(item =>
+            item.menuItem.toString() === productId
+        );
+        let quantityToSkip = alreadyUsed ? alreadyUsed.quantityUsed : 0;
+        let quantityToPrice = quantityUsed;
+        let productTotal = 0;
+        let itemDiscount = 0;
+
+        for (const cartItem of orderItems.filter(item =>
+            item.menuItem && item.menuItem.toString() === productId
+        )) {
+            const lineQuantity = Number(cartItem.quantity) || 0;
+            const skipped = Math.min(quantityToSkip, lineQuantity);
+            quantityToSkip -= skipped;
+            const availableQuantity = lineQuantity - skipped;
+            const pricedQuantity = Math.min(quantityToPrice, availableQuantity);
+            if (pricedQuantity <= 0) continue;
+
+            productTotal += (Number(cartItem.price) || 0) * pricedQuantity;
+            const lineDiscount = Number(cartItem.customDiscount?.discountAmount) || 0;
+            itemDiscount += lineQuantity > 0
+                ? Math.round(lineDiscount * pricedQuantity / lineQuantity)
+                : 0;
+            quantityToPrice -= pricedQuantity;
+            if (quantityToPrice === 0) break;
+        }
+
+        if (quantityToPrice > 0) {
+            throw new Error(`Unable to price bundled quantity for ${bundleProduct.product.name}`);
+        }
+
+        const netProductTotal = Math.max(0, productTotal - itemDiscount);
         originalBundlePrice += productTotal;
+        bundlePriceAfterItemDiscounts += netProductTotal;
+        pricedProducts.push({
+            productTotal,
+            discountableProductTotal: netProductTotal
+        });
 
         productDetails.push({
             product: bundleProduct.product.name,
-            quantity: bundleProduct.quantity * actualSets,
-            price: bundleProduct.product.price,
+            quantity: quantityUsed,
+            price: quantityUsed > 0 ? productTotal / quantityUsed : 0,
             total: productTotal
         });
     }
 
     const discountedBundlePrice = promo.bundlePrice * actualSets;
-    const discount = originalBundlePrice - discountedBundlePrice;
+    const discount = Math.max(0, bundlePriceAfterItemDiscounts - discountedBundlePrice);
+    if (discount === 0) {
+        return {
+            applied: false,
+            discount: 0,
+            reason: 'Bundle price is not lower than the selected items'
+        };
+    }
 
     // Track used items dan hitung discount share per item
     const usedItems = [];
     const affectedItems = [];
 
-    for (const bundleProduct of bundleProducts) {
+    for (const [index, bundleProduct] of bundleProducts.entries()) {
         const productId = bundleProduct.product._id.toString();
         const quantityUsed = bundleProduct.quantity * actualSets;
 
@@ -260,8 +310,12 @@ async function applySelectedBundling(promo, orderItems, bundleSets, alreadyUsedI
         });
 
         // Hitung discount share untuk item ini
-        const itemOriginalTotal = bundleProduct.product.price * quantityUsed;
-        const itemDiscountShare = (itemOriginalTotal / originalBundlePrice) * discount;
+        const pricedProduct = pricedProducts[index];
+        const itemOriginalTotal = pricedProduct.productTotal;
+        const discountableProductTotal = pricedProduct.discountableProductTotal;
+        const itemDiscountShare = bundlePriceAfterItemDiscounts > 0
+            ? (discountableProductTotal / bundlePriceAfterItemDiscounts) * discount
+            : 0;
 
         affectedItems.push({
             menuItem: bundleProduct.product._id,

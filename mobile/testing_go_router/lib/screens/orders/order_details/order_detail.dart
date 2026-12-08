@@ -852,6 +852,15 @@ class OrderDetail extends ConsumerWidget {
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
+                                    if (p.promoType.toLowerCase() == 'bundling')
+                                      Text(
+                                        'Paket Hemat Terpasang (-${formatRupiah(p.discount ?? promoDiscount)})',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.green,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
                                     if (freebies.isNotEmpty)
                                       Text(
                                         'Gratis: ${freebies.map((f) => '${f.menuItemName} x${f.quantity}').join(', ')}',

@@ -368,8 +368,40 @@ class _ListMenuState extends ConsumerState<ListMenu> {
                                                           OrderTypeModel.dineIn,
                                                     );
 
-                                                await orderDetailNotifier
-                                                    .applyPromoGroup(g);
+                                                final isApplied =
+                                                    await orderDetailNotifier
+                                                        .applyPromoGroup(g);
+                                                if (!context.mounted ||
+                                                    isApplied ||
+                                                    g.promoType != 'bundling') {
+                                                  return;
+                                                }
+                                                await showDialog<void>(
+                                                  context: context,
+                                                  builder:
+                                                      (
+                                                        dialogContext,
+                                                      ) => AlertDialog(
+                                                        title: const Text(
+                                                          'Promo tidak diterapkan',
+                                                        ),
+                                                        content: const Text(
+                                                          'Promo Paket Hemat sedang tidak aktif atau syaratnya belum terpenuhi. Menu akan dimasukkan dengan harga normal.',
+                                                        ),
+                                                        actions: [
+                                                          TextButton(
+                                                            onPressed:
+                                                                () =>
+                                                                    Navigator.of(
+                                                                      dialogContext,
+                                                                    ).pop(),
+                                                            child: const Text(
+                                                              'Mengerti',
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                );
                                               },
                                             );
                                           },

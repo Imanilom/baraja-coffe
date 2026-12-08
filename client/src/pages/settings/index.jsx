@@ -53,6 +53,10 @@ const SettingsIntegrationPage = () => {
 
     // App & Operational
     useDiscountPrice: true,
+    midtransEnabled: true,
+    btnQrisEnabled: true,
+    cashierQrisGateway: 'btn',
+    webOrderQrisGateway: 'btn',
     defaultTaxPercentage: 0,
     defaultServicePercentage: 0,
   });
@@ -533,6 +537,51 @@ const SettingsIntegrationPage = () => {
               </div>
 
               <div className="space-y-6">
+                <div className="border-b border-gray-100 pb-4">
+                  <h3 className="text-sm font-semibold text-gray-800">Pembayaran QRIS</h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Pilih gateway secara terpisah untuk Kasir/POS dan Web Order. Provider dapat dinonaktifkan sementara jika diperlukan.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {[
+                    ['midtransEnabled', 'Midtrans'],
+                    ['btnQrisEnabled', 'QR API BTN'],
+                  ].map(([key, label]) => (
+                    <label key={key} className="flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-200">
+                      <span className="text-sm font-medium text-gray-800">{label} aktif</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(configs[key])}
+                        onChange={(e) => handleInputChange(key, e.target.checked)}
+                        className="h-4 w-4 accent-indigo-600"
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {[
+                    ['cashierQrisGateway', 'Gateway QRIS Kasir/POS'],
+                    ['webOrderQrisGateway', 'Gateway QRIS Web Order'],
+                  ].map(([key, label]) => (
+                    <div key={key}>
+                      <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
+                        {label}
+                      </label>
+                      <select
+                        value={configs[key] || 'btn'}
+                        onChange={(e) => handleInputChange(key, e.target.value)}
+                        className="w-full px-4 py-2.5 text-sm bg-white border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                      >
+                        <option value="btn">QR API BTN</option>
+                        <option value="midtrans">Midtrans</option>
+                      </select>
+                    </div>
+                  ))}
+                </div>
+
                 <div className="flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-200">
                   <div>
                     <h3 className="text-sm font-semibold text-gray-800">Gunakan Harga Diskon (useDiscountPrice)</h3>
