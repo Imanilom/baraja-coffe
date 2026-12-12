@@ -32,7 +32,7 @@ kanal aman terpisah dan tidak sama dengan credential Open API BTN.
 Buat request baru dengan pengaturan berikut:
 
 1. Method: `POST`.
-2. URL: `https://{{DOMAIN_BARAJA}}/api/btn-qris/oauth/token`.
+2. URL: `https://{{DOMAIN_BARAJA}}/api/snap/btn-qris/oauth/token`.
 3. Tab **Authorization**: pilih **Basic Auth**, lalu isi `Username` dengan
    `BTN_CALLBACK_OAUTH_CLIENT_ID` dan `Password` dengan
    `BTN_CALLBACK_OAUTH_CLIENT_SECRET`.
@@ -53,10 +53,10 @@ URL** endpoint di atas, **Client ID** dan **Client Secret** dari Baraja, serta
 Token**, lalu gunakan token hasilnya sebagai Bearer untuk request Partner ID.
 
 Jangan memilih endpoint callback QRIS sebagai Access Token URL; token URL adalah
-`/api/btn-qris/oauth/token`.
+`/api/snap/btn-qris/oauth/token`.
 
 ```http
-POST https://{{DOMAIN_BARAJA}}/api/btn-qris/oauth/token
+POST https://{{DOMAIN_BARAJA}}/api/snap/btn-qris/oauth/token
 Authorization: Basic {{BASE64_CLIENT_ID_COLON_CLIENT_SECRET}}
 Content-Type: application/x-www-form-urlencoded
 
@@ -182,7 +182,7 @@ Setelah callback berhasil divalidasi dan diproses, endpoint Baraja merespons:
   /api/btn-qris/callback-partner-id/generate` dengan akun admin Baraja, lalu
   pasang nilai tersebut sebagai `BTN_CALLBACK_PARTNER_ID` pada environment.
 - Kirim OAuth `client_id` dan `client_secret` ke BTN melalui kanal aman.
-- BTN mengambil access token di `/api/btn-qris/oauth/token`, lalu membaca
+- BTN mengambil access token di `/api/snap/btn-qris/oauth/token`, lalu membaca
   Partner ID yang telah dikonfigurasi melalui `/api/btn-qris/callback-partner-id`.
 - Ganti `{{PARTNER_ID_CALLBACK_BARAJA}}` dengan nilai yang sama dari
   `BTN_CALLBACK_PARTNER_ID`.

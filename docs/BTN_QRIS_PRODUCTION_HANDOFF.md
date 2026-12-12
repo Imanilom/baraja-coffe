@@ -11,7 +11,7 @@ konfigurasi lokal.
 | --- | --- | --- |
 | 5 | Public key Baraja untuk verifikasi request token B2B | Ambil public key pasangan dari `BTN_PRIVATE_KEY` **production**, lalu daftarkan/kirim ke BTN melalui kanal resmi. Jangan pernah mengirim private key. |
 | 6a | URL token BTN untuk request keluar Baraja | `https://<HOST_BTN_PRODUCTION>/snap/v1/access-token/b2b` — minta host production resmi dan aktivasi credential ke BTN. |
-| 6b | URL token OAuth callback Baraja (jika BTN memerlukannya) | `https://<DOMAIN_API_PRODUCTION>/api/btn-qris/oauth/token` — domain production perlu diisi; digunakan BTN untuk mengambil access token guna membaca Partner ID callback. |
+| 6b | URL token OAuth callback Baraja (jika BTN memerlukannya) | `https://<DOMAIN_API_PRODUCTION>/api/snap/btn-qris/oauth/token` — domain production perlu diisi; digunakan BTN untuk mengambil access token guna membaca Partner ID callback. |
 | 6c | URL callback pembayaran | `https://<DOMAIN_API_PRODUCTION>/api/snap/v1/qr/qr-mpm-notify` — domain production perlu diisi dan akses HTTPS dari BTN harus diuji. |
 | 7a | `X-PARTNER-ID` callback | Buat/konfirmasi Partner ID khusus **production** dan daftarkan dengan BTN. Jangan memakai `BTN_API_KEY`; keduanya untuk arah komunikasi yang berbeda. |
 | 7b | `X-CLIENT-KEY` callback (jika diwajibkan BTN) | **Perlu konfirmasi BTN.** `BTN_OAUTH_ID` adalah client key untuk Baraja meminta token ke BTN, bukan otomatis credential callback. |
@@ -40,7 +40,7 @@ menerapkan inbound allowlist.
 ## Informasi implementasi yang sudah diketahui
 
 - Callback pembayaran: `POST /api/snap/v1/qr/qr-mpm-notify`.
-- OAuth token callback Baraja: `POST /api/btn-qris/oauth/token`.
+- OAuth token callback Baraja: `POST /api/snap/btn-qris/oauth/token`.
 - Partner ID callback dapat dibaca BTN di `GET
   /api/btn-qris/callback-partner-id` setelah BTN memperoleh Bearer token.
 - Token BTN untuk request keluar Baraja memakai path

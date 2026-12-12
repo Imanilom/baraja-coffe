@@ -80,7 +80,7 @@ Semua endpoint berikut dipasang pada prefix `/api` oleh server.
 | `POST /api/btn-qris/cancel` | Meminta pembatalan ke BTN | `originalPartnerReferenceNo`, `amount`, `reason`, `generateTime`, opsional `terminalId`, `originalReferenceNo` |
 | `POST /api/btn-qris/refund` | Meminta refund ke BTN | `originalPartnerReferenceNo`, `partnerRefundNo`, `refundAmount`, `reason`, `generateTime`, opsional `terminalId`, `originalReferenceNo` |
 | `POST /api/snap/v1/qr/qr-mpm-notify` | Callback Payment Notify BTN | Body notifikasi BTN dan header callback |
-| `POST /api/btn-qris/oauth/token` | OAuth untuk BTN mengambil token callback Baraja | Basic Auth dan `grant_type=client_credentials` |
+| `POST /api/snap/btn-qris/oauth/token` | OAuth untuk BTN mengambil token callback Baraja | Basic Auth dan `grant_type=client_credentials` |
 | `GET /api/btn-qris/callback-partner-id` | Memberikan Partner ID callback ke BTN | Bearer token dengan scope callback |
 | `POST /api/btn-qris/callback-partner-id/generate` | Membuat Partner ID callback | Memerlukan akun admin/superadmin Baraja |
 
@@ -246,7 +246,7 @@ Baraja untuk memanggil API BTN.
 
 Urutan akses BTN untuk memperoleh Partner ID callback:
 
-1. BTN meminta token ke `POST /api/btn-qris/oauth/token` menggunakan Basic
+1. BTN meminta token ke `POST /api/snap/btn-qris/oauth/token` menggunakan Basic
    Auth (`client_id:client_secret`) dan body
    `grant_type=client_credentials`.
 2. Token berlaku 900 detik dan memiliki scope

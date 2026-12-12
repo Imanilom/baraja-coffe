@@ -1091,7 +1091,7 @@ export const createMarketList = async (req, res) => {
           quantity: item.quantityPurchased,
           unit: item.unit,
           pricePerUnit: item.pricePerUnit,
-          amount: unpaidAmount,
+          amount: item.amountCharged,
           paidAmount: item.amountPaid,
           paymentMethod: item.payment?.method || "cash",
           marketListId: savedMarketList._id,
