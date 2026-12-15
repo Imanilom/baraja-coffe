@@ -19,12 +19,13 @@ MONGO_ROOT_PASSWORD="$(sed -n 's/^MONGO_ROOT_PASSWORD=//p' "$ENV_FILE")"
 }
 
 MONGO_URI="mongodb://baraja_admin:${MONGO_ROOT_PASSWORD}@127.0.0.1:27017/prod?authSource=admin&replicaSet=rs0"
+MONGO_URI_SED="${MONGO_URI//&/\\&}"
 
 sed -i "s|^MONGO_ROOT_USERNAME=.*|MONGO_ROOT_USERNAME=baraja_admin|" "$ENV_FILE"
-sed -i "s|^MONGO_PROD=.*|MONGO_PROD=${MONGO_URI}|" "$ENV_FILE"
+sed -i "s|^MONGO_PROD=.*|MONGO_PROD=${MONGO_URI_SED}|" "$ENV_FILE"
 
 if grep -q '^MONGO_URI=' "$ENV_FILE"; then
-  sed -i "s|^MONGO_URI=.*|MONGO_URI=${MONGO_URI}|" "$ENV_FILE"
+  sed -i "s|^MONGO_URI=.*|MONGO_URI=${MONGO_URI_SED}|" "$ENV_FILE"
 else
   printf '\nMONGO_URI=%s\n' "$MONGO_URI" >>"$ENV_FILE"
 fi
