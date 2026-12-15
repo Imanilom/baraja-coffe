@@ -41,7 +41,7 @@ Kasir Baraja adalah aplikasi kasir modern yang dirancang khusus untuk bisnis kaf
 1. Clone repository:
 ```bash
 git clone <repository-url>
-cd testing_go_router
+cd mobile/cashier
 ```
 
 2. Install dependencies:
@@ -51,7 +51,7 @@ flutter pub get
 
 3. Buat file `.env` di root project dengan konfigurasi berikut:
 ```env
-BASE_URL=https://your-api-url.com
+BASE_URL=https://app.barajacoffee.site
 API_KEY=your_api_key
 # Tambahkan konfigurasi lainnya sesuai kebutuhan
 ```

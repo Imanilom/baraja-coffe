@@ -1083,7 +1083,7 @@ export const getMenuItemsWithRecipes = async (req, res) => {
       },
       {
         // ✅ FIXED: Lookup untuk stock - PREFER records dengan warehouseId
-        // Ini menyamakan logic dengan getMenuItems (testing_go_router)
+        // Ini menyamakan logic dengan getMenuItems (mobile/cashier)
         $lookup: {
           from: "menustocks",
           let: { menuItemId: "$_id" },

@@ -12,7 +12,7 @@
         "coverage/*",
         "client/*",
         "frontend/*",
-        "testing_go_router/*"
+        "cashier/*"
     ],
     "delay": "500"
 }

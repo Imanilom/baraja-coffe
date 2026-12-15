@@ -349,7 +349,7 @@ delete_order_item_sheet.dart
 
 ```
 baraja-coffe/
-├── mobile/testing_go_router/
+├── mobile/cashier/
 │   ├── lib/screens/orders/online_orders/widgets/sheets/
 │   │   └── delete_order_item_sheet.dart ..................... MODIFIED ✅
 │   ├── lib/services/

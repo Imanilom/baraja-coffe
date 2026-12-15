@@ -1,6 +1,6 @@
 # Ignore mobile app directories (Flutter builds have thousands of files)
 mobile/
-testing_go_router/
+cashier/
 
 # Ignore frontend/client if any
 client/

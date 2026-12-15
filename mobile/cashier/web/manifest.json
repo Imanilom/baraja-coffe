@@ -1,6 +1,6 @@
 {
-    "name": "testing_go_router",
-    "short_name": "testing_go_router",
+    "name": "Baraja Cashier",
+    "short_name": "Cashier",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
