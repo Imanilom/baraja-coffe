@@ -84,6 +84,7 @@ log "Restoring all collections and indexes into '${TARGET_DB}'"
 
 log "Verifying restored collection counts"
 docker run --rm \
+  --network host \
   -e VPS_URI \
   mongo:7 \
   mongosh "$VPS_URI" --quiet --eval \

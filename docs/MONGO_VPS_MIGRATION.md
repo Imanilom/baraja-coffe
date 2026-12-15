@@ -33,6 +33,7 @@ HOST=0.0.0.0
 PORT=3000
 MONGO_ROOT_USERNAME=baraja_admin
 MONGO_ROOT_PASSWORD=<long-random-password>
+MONGO_PROD=mongodb://baraja_admin:<url-encoded-password>@127.0.0.1:27017/prod?authSource=admin
 MONGO_URI=mongodb://baraja_admin:<url-encoded-password>@127.0.0.1:27017/prod?authSource=admin
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
@@ -59,6 +60,14 @@ docker compose -f docker-compose.yml -f docker-compose.vps.yml ps
 docker compose -f docker-compose.yml -f docker-compose.vps.yml logs --tail=200 mongodb app
 ```
 
+For subsequent code updates, run one command from the repository directory:
+
+```bash
+bash scripts/update-vps.sh
+```
+
+The script pulls the current branch, rebuilds the containers, restarts them, and verifies that MongoDB and the app are running.
+
 Do not paste real passwords into shell history or commit `.env`. The migration script writes only to `prod_clone` and never drops data.
 
 ## 1. Prepare the VPS
@@ -71,6 +80,7 @@ Do not paste real passwords into shell history or commit `.env`. The migration s
 Example application URI:
 
 ```env
+MONGO_PROD=mongodb://<user>:<password>@127.0.0.1:27017/prod?authSource=admin
 MONGO_URI=mongodb://<user>:<password>@127.0.0.1:27017/prod?authSource=admin
 ```
 
@@ -79,6 +89,7 @@ Create a server-only `.env` beside the Compose files:
 ```env
 MONGO_ROOT_USERNAME=baraja_admin
 MONGO_ROOT_PASSWORD=<long-random-password>
+MONGO_PROD=mongodb://baraja_admin:<url-encoded-password>@127.0.0.1:27017/prod?authSource=admin
 MONGO_URI=mongodb://baraja_admin:<url-encoded-password>@127.0.0.1:27017/prod?authSource=admin
 ```
 
@@ -139,11 +150,12 @@ The clone restore does not use `--drop`. Existing documents in the clone databas
 
 ## 4. Application cutover
 
-Set `MONGO_URI` in the VPS runtime environment. Do not put credentials in the Docker image or committed files.
+Set `MONGO_PROD` and `MONGO_URI` in the VPS runtime environment. Do not put credentials in the Docker image or committed files.
 
 For Docker Compose, create a server-only `.env` file beside `docker-compose.yml`:
 
 ```env
+MONGO_PROD=mongodb://<user>:<password>@127.0.0.1:27017/prod?authSource=admin
 MONGO_URI=mongodb://<user>:<password>@127.0.0.1:27017/prod?authSource=admin
 ```
 
@@ -176,6 +188,20 @@ docker compose up -d app
 
 Do not run bidirectional writes between Atlas and VPS during rollback. Freeze writes or choose one authoritative database first to avoid divergent orders and payments.
 
-## 7. Backup requirement
+## 7. Automatic daily backup
 
-Before enabling production writes on the VPS, schedule encrypted backups and test a restore. A VPS MongoDB instance without tested backups is not production-ready.
+Run the backup once to verify it:
+
+```bash
+bash scripts/backup-mongo-vps.sh
+```
+
+The backup creates a gzip archive in `./backups`, verifies it with `mongorestore --dryRun`, and keeps 14 days by default. Change retention with `RETENTION_DAYS=30 bash scripts/backup-mongo-vps.sh`.
+
+Install the automatic daily schedule at 02:00:
+
+```bash
+sudo bash scripts/install-backup-cron.sh
+```
+
+Before enabling production writes, test a real restore on a separate database and confirm the backup files are stored on a separate disk or offsite location. A VPS MongoDB instance without tested backups is not production-ready.
