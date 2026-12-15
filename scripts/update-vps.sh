@@ -22,11 +22,11 @@ require_command git
 require_command docker
 
 cd "$REPO_DIR"
-branch="${DEPLOY_BRANCH:-$(git branch --show-current)}"
-[[ -n "$branch" ]] || fail "Cannot determine the deployment branch"
+branch="${DEPLOY_BRANCH:-deploy}"
 
 log "Updating branch '${branch}'"
-git fetch --prune origin
+git fetch --prune origin "$branch"
+git checkout "$branch"
 git pull --ff-only origin "$branch"
 
 log "Validating Docker Compose configuration"

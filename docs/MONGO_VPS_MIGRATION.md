@@ -66,7 +66,7 @@ For subsequent code updates, run one command from the repository directory:
 bash scripts/update-vps.sh
 ```
 
-The script pulls the current branch, rebuilds the containers, restarts them, and verifies that MongoDB and the app are running.
+The script switches to and pulls the `deploy` branch from GitHub, rebuilds the containers, restarts them, and verifies that MongoDB and the app are running. Set `DEPLOY_BRANCH` only when intentionally using another branch.
 
 Do not paste real passwords into shell history or commit `.env`. The migration script writes only to `prod_clone` and never drops data.
 
