@@ -10,5 +10,6 @@ Baraja Coffee adalah platform operasional restoran/kafe dengan API Node.js/Expre
 - [Kontrak dan alur receiving integration](./docs/receiving-integration/integration-api.md)
 - [OAuth laporan penjualan](./docs/BARAJA_STORE_OAUTH.md)
 - [Panduan deployment/migrasi MongoDB](./docs/MONGO_VPS_MIGRATION.md)
+- [Unduh backup MongoDB dari VPS](./docs/MONGO_BACKUP_DOWNLOAD.md)
 
 Gunakan dokumentasi fitur sebagai katalog domain. Endpoint, hak akses, dan konfigurasi aktif tetap perlu diverifikasi terhadap environment deployment.

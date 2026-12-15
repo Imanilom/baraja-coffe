@@ -722,6 +722,19 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       // ERROR dari backend / jaringan
       if (!mounted) return;
       Navigator.pop(context);
+
+      if (_isNetworkFailure(e)) {
+        final offlineOrderId = await _saveOfflineOrder();
+        if (offlineOrderId != null) {
+          _showOfflineSavedDialog(offlineOrderId);
+          setState(() {
+            _submitStatus = SubmitStatus.failed;
+            _submitErrorMessage = 'Transaksi disimpan offline: $offlineOrderId';
+          });
+          return;
+        }
+      }
+
       final msg = _mapDioErrorToMessage(e);
       _showSubmitFailedDialog(msg);
       setState(() {
@@ -885,7 +898,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
   }
 
-  Future<void> _createOfflineOrder({
+  Future<String> _createOfflineOrder({
     required int tableNumber,
     required String deviceName,
     required OrderDetailModel draftOrder,
@@ -909,17 +922,47 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
     final offlineOrder = draftOrder.copyWith(
       orderId: orderId,
-      // misal kamu punya flag isOffline / isSynced
-      // isOffline: true,
-      // isSynced: false,
+      source: 'offline',
+      status: OrderStatusModel.pending,
+      paymentStatus: 'Pending',
+      createdAt: draftOrder.createdAt ?? DateTime.now(),
+      updatedAt: DateTime.now(),
     );
 
     // simpan ke Hive
     await box.put(orderId, offlineOrder);
 
-    // lanjut:
-    // - print struk pakai orderId ini
-    // - kirim ke kitchen/bar (kalau kamu mau local-only pas offline)
+    debugPrint('Offline order saved: $orderId');
+    return orderId;
+  }
+
+  bool _isNetworkFailure(DioException e) {
+    return e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.sendTimeout ||
+        e.type == DioExceptionType.receiveTimeout ||
+        e.type == DioExceptionType.connectionError;
+  }
+
+  Future<String?> _saveOfflineOrder() async {
+    try {
+      final draftOrder = ref.read(orderDetailProvider) ?? widget.order;
+      final device = await HiveService.getDevice();
+      final tableNumber =
+          int.tryParse(draftOrder.tableNumber ?? '') ??
+          int.tryParse(widget.order.tableNumber ?? '') ??
+          0;
+      final deviceName =
+          device?.deviceName ?? device?.deviceId ?? device?.id ?? 'KASIR';
+
+      return await _createOfflineOrder(
+        tableNumber: tableNumber,
+        deviceName: deviceName,
+        draftOrder: draftOrder,
+      );
+    } catch (e) {
+      debugPrint('Failed to save offline order: $e');
+      return null;
+    }
   }
 
   String _mapDioErrorToMessage(DioException e) {
@@ -937,6 +980,27 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         return AlertDialog(
           title: const Text('Gagal Menyelesaikan Transaksi'),
           content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Tutup'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showOfflineSavedDialog(String orderId) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text('Transaksi Disimpan Offline'),
+          content: Text(
+            'Transaksi belum dikirim ke server karena koneksi gagal. '
+            'Data tersimpan di device dengan ID $orderId.',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
