@@ -18,7 +18,7 @@ MONGO_ROOT_PASSWORD="$(sed -n 's/^MONGO_ROOT_PASSWORD=//p' "$ENV_FILE")"
   exit 1
 }
 
-MONGO_URI="mongodb://baraja_admin:${MONGO_ROOT_PASSWORD}@127.0.0.1:27017/prod?authSource=admin"
+MONGO_URI="mongodb://baraja_admin:${MONGO_ROOT_PASSWORD}@127.0.0.1:27017/prod?authSource=admin&replicaSet=rs0"
 
 sed -i "s|^MONGO_ROOT_USERNAME=.*|MONGO_ROOT_USERNAME=baraja_admin|" "$ENV_FILE"
 sed -i "s|^MONGO_PROD=.*|MONGO_PROD=${MONGO_URI}|" "$ENV_FILE"
@@ -31,6 +31,12 @@ fi
 
 chmod 600 "$ENV_FILE"
 mkdir -p "$REPO_DIR/backups"
+
+if [[ ! -s "$REPO_DIR/mongo-keyfile" ]]; then
+  openssl rand -base64 756 >"$REPO_DIR/mongo-keyfile"
+fi
+sudo chown 999:999 "$REPO_DIR/mongo-keyfile"
+sudo chmod 400 "$REPO_DIR/mongo-keyfile"
 
 cd "$REPO_DIR"
 docker compose -f docker-compose.yml -f docker-compose.vps.yml config --quiet

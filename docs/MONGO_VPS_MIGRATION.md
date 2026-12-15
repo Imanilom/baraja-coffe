@@ -33,8 +33,8 @@ HOST=0.0.0.0
 PORT=3000
 MONGO_ROOT_USERNAME=baraja_admin
 MONGO_ROOT_PASSWORD=<long-random-password>
-MONGO_PROD=mongodb://baraja_admin:<url-encoded-password>@127.0.0.1:27017/prod?authSource=admin
-MONGO_URI=mongodb://baraja_admin:<url-encoded-password>@127.0.0.1:27017/prod?authSource=admin
+MONGO_PROD=mongodb://baraja_admin:<url-encoded-password>@127.0.0.1:27017/prod?authSource=admin&replicaSet=rs0
+MONGO_URI=mongodb://baraja_admin:<url-encoded-password>@127.0.0.1:27017/prod?authSource=admin&replicaSet=rs0
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
 REDIS_URL=redis://127.0.0.1:6379
@@ -80,8 +80,8 @@ Do not paste real passwords into shell history or commit `.env`. The migration s
 Example application URI:
 
 ```env
-MONGO_PROD=mongodb://<user>:<password>@127.0.0.1:27017/prod?authSource=admin
-MONGO_URI=mongodb://<user>:<password>@127.0.0.1:27017/prod?authSource=admin
+MONGO_PROD=mongodb://<user>:<password>@127.0.0.1:27017/prod?authSource=admin&replicaSet=rs0
+MONGO_URI=mongodb://<user>:<password>@127.0.0.1:27017/prod?authSource=admin&replicaSet=rs0
 ```
 
 Create a server-only `.env` beside the Compose files:
@@ -89,11 +89,19 @@ Create a server-only `.env` beside the Compose files:
 ```env
 MONGO_ROOT_USERNAME=baraja_admin
 MONGO_ROOT_PASSWORD=<long-random-password>
-MONGO_PROD=mongodb://baraja_admin:<url-encoded-password>@127.0.0.1:27017/prod?authSource=admin
-MONGO_URI=mongodb://baraja_admin:<url-encoded-password>@127.0.0.1:27017/prod?authSource=admin
+MONGO_PROD=mongodb://baraja_admin:<url-encoded-password>@127.0.0.1:27017/prod?authSource=admin&replicaSet=rs0
+MONGO_URI=mongodb://baraja_admin:<url-encoded-password>@127.0.0.1:27017/prod?authSource=admin&replicaSet=rs0
 ```
 
 The root user is used by the local container and is also sufficient for the initial restore. Create a restricted application user after the restore if required by your security policy.
+
+The VPS MongoDB service runs as a single-node Replica Set named `rs0`. This is required by the application because unified-order writes use MongoDB transactions. After starting MongoDB, initialize the Replica Set once:
+
+```bash
+bash scripts/init-mongo-replicaset.sh
+```
+
+The script is idempotent and waits until the node becomes `PRIMARY`. The application URI must include `replicaSet=rs0`.
 
 ## 2. Export from Atlas
 
@@ -155,8 +163,8 @@ Set `MONGO_PROD` and `MONGO_URI` in the VPS runtime environment. Do not put cred
 For Docker Compose, create a server-only `.env` file beside `docker-compose.yml`:
 
 ```env
-MONGO_PROD=mongodb://<user>:<password>@127.0.0.1:27017/prod?authSource=admin
-MONGO_URI=mongodb://<user>:<password>@127.0.0.1:27017/prod?authSource=admin
+MONGO_PROD=mongodb://<user>:<password>@127.0.0.1:27017/prod?authSource=admin&replicaSet=rs0
+MONGO_URI=mongodb://<user>:<password>@127.0.0.1:27017/prod?authSource=admin&replicaSet=rs0
 ```
 
 Start MongoDB and the API with the VPS overlay:

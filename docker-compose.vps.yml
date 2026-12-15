@@ -4,18 +4,29 @@ services:
     container_name: baraja_mongodb_vps
     network_mode: "host"
     restart: always
-    command: ["mongod", "--bind_ip", "127.0.0.1", "--auth"]
+    command:
+      [
+        "mongod",
+        "--bind_ip",
+        "127.0.0.1",
+        "--auth",
+        "--replSet",
+        "rs0",
+        "--keyFile",
+        "/data/keyfile"
+      ]
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?MONGO_ROOT_USERNAME is required}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}
     volumes:
       - baraja_mongodb_data:/data/db
       - ./backups:/backup:ro
+      - ./mongo-keyfile:/data/keyfile:ro
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "mongosh --host 127.0.0.1 --username $$MONGO_INITDB_ROOT_USERNAME --password $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1"
+          "mongosh --host 127.0.0.1 --username $$MONGO_INITDB_ROOT_USERNAME --password $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --quiet --eval 'db.hello().isWritablePrimary' | grep true"
         ]
       interval: 10s
       timeout: 5s
