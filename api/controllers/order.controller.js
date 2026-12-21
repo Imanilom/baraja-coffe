@@ -28,6 +28,7 @@ import { createOrderHandler } from '../workers/handlers/createOrderHandler.js';
 import { LockUtil } from '../utils/lock.util.js';
 import {
   isPendingGatewayPayment,
+  resolveQrisGateway,
   validateAndNormalizePaymentDetails
 } from '../utils/payment.utils.js';
 import { Device } from '../models/Device.model.js';
@@ -42,7 +43,10 @@ const generateQRIS = (partnerReferenceNo, amount) => {
   if (!normalizedReference) {
     throw new Error('BTN QRIS partnerReferenceNo must contain at least one letter or digit');
   }
-  return btnQrisService.generateQR(normalizedReference, amount);
+  return btnQrisService.generateQR(normalizedReference, amount).catch((error) => {
+    error.gateway = 'BTN_QRIS';
+    throw error;
+  });
 };
 
 async function getPaymentGatewaySettings() {
@@ -53,21 +57,6 @@ async function getPaymentGatewaySettings() {
     cashierQrisGateway: configs.cashierQrisGateway ?? 'btn',
     webOrderQrisGateway: configs.webOrderQrisGateway ?? 'btn'
   };
-}
-
-function resolveChannelQrisGateway(channel, preferredGateway, settings) {
-  const { midtransEnabled, btnQrisEnabled } = settings;
-  if (!midtransEnabled && !btnQrisEnabled) {
-    throw new Error('Semua payment gateway QRIS (Midtrans & QR API BTN) sedang dinonaktifkan.');
-  }
-  if (btnQrisEnabled && !midtransEnabled) return 'btn';
-  if (midtransEnabled && !btnQrisEnabled) return 'midtrans';
-  if (preferredGateway === 'btn' || preferredGateway === 'midtrans') return preferredGateway;
-
-  const channelGateway = channel === 'web_order'
-    ? settings.webOrderQrisGateway
-    : settings.cashierQrisGateway;
-  return channelGateway === 'midtrans' ? 'midtrans' : 'btn';
 }
 
 const calculateTaxAndService = async (subtotal, outlet, isReservation, isOpenBill) => {
@@ -2989,6 +2978,22 @@ export const createUnifiedOrder = async (req, res) => {
     } catch (err) {
       console.error('Error in createUnifiedOrder:', err);
 
+      if (err.gateway === 'BTN_QRIS') {
+        const gatewayResponse = err.response?.data;
+        return res.status(502).json({
+          success: false,
+          error: 'BTN QRIS payment request failed',
+          message: gatewayResponse?.responseMessage || err.message,
+          ...(gatewayResponse?.responseCode && {
+            responseCode: gatewayResponse.responseCode
+          }),
+          ...(err.response?.status && { gatewayHttpStatus: err.response.status }),
+          orderId,
+          retrySuggested: false,
+          errorType: 'PAYMENT_GATEWAY_FAILURE'
+        });
+      }
+
       // Transaction number mismatch errors
       if (err.message.includes('transaction number') || err.message.includes('does not match any in-progress transactions')) {
         console.error('⚠️ Transaction number mismatch detected');
@@ -3048,7 +3053,7 @@ export const createUnifiedOrder = async (req, res) => {
         success: false,
         error: err.message,
         orderId: orderId,
-        retrySuggested: true
+        retrySuggested: false
       });
     } finally {
       if (!committed && session.inTransaction()) {
@@ -4838,7 +4843,7 @@ const processWebAppOrder = async ({
           : null;
       const gatewaySettings = await getPaymentGatewaySettings();
       const selectedGateway = isQrisMethod
-        ? resolveChannelQrisGateway('cashier', preferredGateway, gatewaySettings)
+        ? resolveQrisGateway(preferredGateway, gatewaySettings.cashierQrisGateway, gatewaySettings)
         : 'midtrans';
 
       let midtransRes;
@@ -4977,7 +4982,7 @@ const processWebAppOrder = async ({
             : null;
       selectedGateway =
         requestedMethod === 'qris' || requestedMethod === 'btn'
-          ? resolveChannelQrisGateway('web_order', preferredGateway, gatewaySettings)
+          ? resolveQrisGateway(preferredGateway, gatewaySettings.webOrderQrisGateway, gatewaySettings)
           : 'midtrans';
       if (selectedGateway === 'midtrans' && !gatewaySettings.midtransEnabled) {
         throw new Error('Pembayaran Midtrans sedang dinonaktifkan.');

@@ -23,8 +23,9 @@ async function testBTN() {
     } else {
       console.error(error.message);
     }
+    process.exitCode = 1;
   } finally {
-    process.exit(0);
+    process.exit(process.exitCode || 0);
   }
 }
 

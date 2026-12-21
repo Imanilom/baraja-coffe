@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tester BTN QRIS</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <style>
     :root {
       color-scheme: light;
@@ -319,15 +318,18 @@
           const partnerReferenceNo = btnData.partnerReferenceNo || '';
           document.getElementById('query-order-id').value = partnerReferenceNo;
           document.getElementById('reference-no').value = btnData.transaction_id || '';
-          if (typeof QRCode === 'function') {
-            new QRCode(qrCode, {
-              text: qrString,
-              width: 260,
-              height: 260,
-              correctLevel: QRCode.CorrectLevel.Q
-            });
+          const qrImageUrl = btnData.actions?.find(action =>
+            action.name === 'generate-qr-code' && action.method === 'GET'
+          )?.url;
+          if (typeof qrImageUrl === 'string' && qrImageUrl.startsWith('data:image/')) {
+            const image = document.createElement('img');
+            image.src = qrImageUrl;
+            image.alt = 'QR pembayaran BTN';
+            image.width = 260;
+            image.height = 260;
+            qrCode.append(image);
           } else {
-            qrCode.textContent = 'Library QR belum termuat. Isi QR tetap tersedia di bawah.';
+            qrCode.textContent = 'Backend tidak mengirim image QR. Isi QR tetap tersedia di bawah.';
           }
           qrContent.textContent = `Isi QR: ${qrString}`;
           if (createdOrderId && partnerReferenceNo) {

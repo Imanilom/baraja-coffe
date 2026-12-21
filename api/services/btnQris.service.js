@@ -5,7 +5,7 @@ dotenv.config();
 
 class BtnQrisService {
   constructor() {
-    this.baseUrl = process.env.BTN_BASE_URL || 'https://devapi.btn.co.id';
+    this.baseUrl = (process.env.BTN_BASE_URL || 'https://devapi.btn.co.id').replace(/\/+$/, '');
     this.oauthId = process.env.BTN_OAUTH_ID;
     this.apiKey = process.env.BTN_API_KEY;
     this.secretKey = process.env.BTN_SECRET_KEY;
@@ -15,6 +15,35 @@ class BtnQrisService {
     this.privateKey = process.env.BTN_PRIVATE_KEY
       ? process.env.BTN_PRIVATE_KEY.replace(/\\n/g, '\n')
       : null;
+  }
+
+  validateAccessTokenConfig() {
+    const missing = [];
+    if (!this.baseUrl) missing.push('BTN_BASE_URL');
+    if (!this.oauthId) missing.push('BTN_OAUTH_ID');
+    if (!this.apiKey) missing.push('BTN_API_KEY');
+    if (!this.secretKey) missing.push('BTN_SECRET_KEY');
+    if (!this.privateKey) missing.push('BTN_PRIVATE_KEY');
+    if (missing.length) {
+      throw new Error(`BTN QRIS configuration missing: ${missing.join(', ')}`);
+    }
+
+    try {
+      crypto.createPublicKey(this.privateKey);
+    } catch (error) {
+      throw new Error('BTN_PRIVATE_KEY is not a valid RSA private key');
+    }
+  }
+
+  normalizeRequestError(error) {
+    const data = error?.response?.data;
+    if (data?.responseCode === '4017300') {
+      return new Error(
+        'BTN rejected access token request: 4017300 Client Forbidden Access API. ' +
+        'Verify BTN_OAUTH_ID, the public key registered with BTN, and BTN sandbox credentials.'
+      );
+    }
+    return error;
   }
 
   // Helper to generate ISO 8601 Timestamp with GMT+7
@@ -67,6 +96,7 @@ class BtnQrisService {
 
   // Get Access Token (B2B)
   async getAccessToken() {
+    this.validateAccessTokenConfig();
     const timestamp = this.getTimestamp();
     const stringToSign = `${this.oauthId}|${timestamp}`;
     const signature = this.generateRsaSignature(stringToSign);
@@ -85,14 +115,17 @@ class BtnQrisService {
     };
 
     try {
-      const response = await axios.post(`${this.baseUrl}/snap/v1/access-token/b2b`, data, { headers });
+      const response = await axios.post(`${this.baseUrl}/snap/v1/access-token/b2b`, data, {
+        headers,
+        timeout: 15000
+      });
       if (response.data && response.data.accessToken) {
         return response.data.accessToken;
       }
       throw new Error(`Failed to get access token: ${JSON.stringify(response.data)}`);
     } catch (error) {
       console.error("BTN getAccessToken Error:", error.response?.data || error.message);
-      throw error;
+      throw this.normalizeRequestError(error);
     }
   }
 

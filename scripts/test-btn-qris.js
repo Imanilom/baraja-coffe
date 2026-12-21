@@ -16,6 +16,7 @@ async function testBtnQris() {
 
   } catch (error) {
     console.error('Test FAILED:', error.response?.data || error.message);
+    process.exitCode = 1;
   }
 }
 

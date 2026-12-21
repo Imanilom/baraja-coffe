@@ -59,6 +59,30 @@ export const isPendingGatewayPayment = (paymentDetails = {}) =>
   Boolean(gatewayProviderForPayment(paymentDetails)) ||
   normalizeIdentifier(paymentDetails.status) === 'pending';
 
+export const resolveQrisGateway = (preferredGateway, fallbackGateway, settings) => {
+  const { midtransEnabled, btnQrisEnabled } = settings;
+
+  if (preferredGateway === 'btn') {
+    if (!btnQrisEnabled) {
+      throw new Error('Pembayaran BTN QRIS sedang dinonaktifkan.');
+    }
+    return 'btn';
+  }
+  if (preferredGateway === 'midtrans') {
+    if (!midtransEnabled) {
+      throw new Error('Pembayaran Midtrans sedang dinonaktifkan.');
+    }
+    return 'midtrans';
+  }
+
+  if (!midtransEnabled && !btnQrisEnabled) {
+    throw new Error('Semua payment gateway QRIS (Midtrans & QR API BTN) sedang dinonaktifkan.');
+  }
+  if (btnQrisEnabled && !midtransEnabled) return 'btn';
+  if (midtransEnabled && !btnQrisEnabled) return 'midtrans';
+  return fallbackGateway === 'midtrans' ? 'midtrans' : 'btn';
+};
+
 export const validateAndNormalizePaymentDetails = (paymentDetails, isSplitPayment, source) => {
   console.log('Converting legacy payment details to array format:', {
     paymentDetails,
