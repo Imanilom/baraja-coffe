@@ -28,6 +28,7 @@ import { createOrderHandler } from '../workers/handlers/createOrderHandler.js';
 import { LockUtil } from '../utils/lock.util.js';
 import {
   isPendingGatewayPayment,
+  isBtnQrisMethodType,
   resolveQrisGateway,
   validateAndNormalizePaymentDetails
 } from '../utils/payment.utils.js';
@@ -36,6 +37,7 @@ import { PrintLogger } from '../services/print-logger.service.js';
 import { generateCashierOrderId } from '../helpers/orderIdGenerator.js';
 import btnQrisService from '../services/btnQris.service.js';
 import { normalizeBtnPartnerReferenceNo } from '../utils/btnQrisReference.js';
+import { getBtnQrisExpiryTime } from '../utils/btnQrisExpiry.js';
 import AppConfig from '../models/AppConfig.model.js';
 
 const generateQRIS = (partnerReferenceNo, amount) => {
@@ -5772,8 +5774,7 @@ export const charge = async (req, res) => {
       method_type
     } = req.body;
 
-    const isBtnQrisRequest = payment_type === 'qris' &&
-      ['btn', 'bsi', 'bjb', 'mandiri', 'qris'].includes(method_type?.toLowerCase());
+    const isBtnQrisRequest = payment_type === 'qris' && isBtnQrisMethodType(method_type);
     const payment_code = isBtnQrisRequest
       ? generateBtnPartnerReferenceNo()
       : generatePaymentCode();
@@ -5978,7 +5979,7 @@ export const charge = async (req, res) => {
             transaction_status: 'pending',
             fraud_status: 'accept',
             transaction_time: new Date().toISOString(),
-            expiry_time: dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm:ss'),
+            expiry_time: getBtnQrisExpiryTime(),
             actions,
             qr_string: btnResponse.qrContent,
             partnerReferenceNo: btnResponse.partnerReferenceNo || payment_code,
@@ -6201,7 +6202,7 @@ export const charge = async (req, res) => {
             transaction_status: 'pending',
             fraud_status: 'accept',
             transaction_time: new Date().toISOString(),
-            expiry_time: dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm:ss'),
+            expiry_time: getBtnQrisExpiryTime(),
             actions,
             qr_string: btnResponse.qrContent,
             partnerReferenceNo: btnResponse.partnerReferenceNo || payment_code,
@@ -6426,7 +6427,7 @@ export const charge = async (req, res) => {
           } else if (payment_type === 'gopay') {
             chargeParams.gopay = {};
           } else if (payment_type === 'qris') {
-            if (['BTN', 'BSI', 'BJB', 'Mandiri', 'QRIS'].includes(method_type)) {
+            if (isBtnQrisMethodType(method_type)) {
               isBtnQris = true;
             } else {
               chargeParams.qris = {};
@@ -6455,7 +6456,7 @@ export const charge = async (req, res) => {
                 transaction_status: 'pending',
                 fraud_status: 'accept',
                 transaction_time: new Date().toISOString(),
-                expiry_time: dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm:ss'), // BTN doesn't return expiry time directly on generate
+                expiry_time: getBtnQrisExpiryTime(),
                 actions: actions,
                 qr_string: btnResponse.qrContent,
                 partnerReferenceNo: btnResponse.partnerReferenceNo || payment_code,
@@ -6813,7 +6814,7 @@ export const charge = async (req, res) => {
     } else if (payment_type === 'gopay') {
       chargeParams.gopay = {};
     } else if (payment_type === 'qris') {
-      if (['BTN', 'BSI', 'BJB', 'Mandiri', 'QRIS'].includes(method_type)) {
+      if (isBtnQrisMethodType(method_type)) {
         isBtnQris = true;
       } else {
         chargeParams.qris = {};
@@ -6847,7 +6848,7 @@ export const charge = async (req, res) => {
           transaction_status: 'pending',
           fraud_status: 'accept',
           transaction_time: new Date().toISOString(),
-          expiry_time: dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm:ss'),
+          expiry_time: getBtnQrisExpiryTime(),
           actions: actions,
           qr_string: btnResponse.qrContent,
           partnerReferenceNo: btnResponse.partnerReferenceNo || payment_code,

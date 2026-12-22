@@ -7,6 +7,7 @@ import { MenuItem } from '../models/MenuItem.model.js';
 import { Order } from '../models/order.model.js';
 import Payment from '../models/Payment.model.js';
 import btnQrisService from './btnQris.service.js';
+import { getBtnQrisExpiryTime } from '../utils/btnQrisExpiry.js';
 import CustomerChatbotProfile from '../models/CustomerChatbotProfile.model.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -550,11 +551,13 @@ const createUnifiedOrder = async (sender, pushName, replyText, userMessage, conf
                     payment_code: order_id,
                     transaction_id: btnResult.referenceNo,
                     method: 'BTN_QRIS',
+                    method_type: 'BTN',
                     status: 'pending',
                     paymentType: 'Full',
                     amount: totalAmount,
                     totalAmount: totalAmount,
                     remainingAmount: totalAmount,
+                    expiry_time: getBtnQrisExpiryTime(),
                     raw_response: btnResult
                 });
                 await payment.save();

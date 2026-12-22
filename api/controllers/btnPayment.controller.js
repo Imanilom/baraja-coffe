@@ -4,6 +4,7 @@ import { Order } from '../models/order.model.js';
 // import OrderWeb from '../models/OrderWeb.model.js'; // Model ini tidak ada
 import Payment from '../models/Payment.model.js';
 import { normalizeBtnPartnerReferenceNo } from '../utils/btnQrisReference.js';
+import { getBtnQrisExpiryTime } from '../utils/btnQrisExpiry.js';
 import { syncBtnPaymentStatus } from '../services/btnPaymentStatus.service.js';
 
 const isBtnTransactionNotFound = (error) =>
@@ -160,6 +161,8 @@ export const generateBtnQris = async (req, res) => {
         });
       }
 
+      const expiryTime = getBtnQrisExpiryTime();
+
       // Keep the internal order reference separate from BTN's sanitized partner reference.
       const payment = await Payment.findOneAndUpdate(
         {
@@ -176,6 +179,7 @@ export const generateBtnQris = async (req, res) => {
             amount: amountValue,
             totalAmount: amountValue,
             remainingAmount: amountValue,
+            expiry_time: expiryTime,
             raw_response: result
           },
           $setOnInsert: {
@@ -209,6 +213,7 @@ export const generateBtnQris = async (req, res) => {
           qrString: result.qrContent,
           referenceNo: result.referenceNo,
           amount: amountValue,
+          expiry_time: expiryTime,
           rawResponse: result
         }
       });

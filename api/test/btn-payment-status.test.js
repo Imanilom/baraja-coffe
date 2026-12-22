@@ -77,6 +77,7 @@ try {
 
   const generatedOrderId = 'BTN-GENERATE-1';
   const generatedOrder = await createCashierOrder(generatedOrderId);
+  const generationStartedAt = Date.now();
   btnQrisService.generateQR = async () => ({
     responseCode: '2004700',
     responseMessage: 'Success',
@@ -92,6 +93,10 @@ try {
   const generatedOrderAfter = await Order.findById(generatedOrder._id);
   assert.equal(generatedPayment.status, 'pending');
   assert.equal(generatedPayment.method, 'BTN_QRIS');
+  const expiryTime = Date.parse(generatedPayment.expiry_time);
+  assert.ok(expiryTime >= generationStartedAt + 24 * 60 * 60 * 1000 - 1000);
+  assert.ok(expiryTime <= Date.now() + 24 * 60 * 60 * 1000);
+  assert.equal(generateResponse.body.data.expiry_time, generatedPayment.expiry_time);
   assert.equal(generatedOrderAfter.paymentMethod, 'QRIS');
   assert.equal(generatedOrderAfter.paymentStatus, 'Pending');
   assert.equal(generatedOrderAfter.status, 'Pending');

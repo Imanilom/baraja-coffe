@@ -10,6 +10,7 @@ import { LockUtil } from '../utils/lock.util.js';
 import { MenuItem } from '../models/MenuItem.model.js';
 import btnQrisService from '../services/btnQris.service.js';
 import { normalizeBtnPartnerReferenceNo } from '../utils/btnQrisReference.js';
+import { getBtnQrisExpiryTime } from '../utils/btnQrisExpiry.js';
 import { calculatePublicReservationPayment } from '../utils/publicReservationPayment.js';
 
 // Helper untuk get WIB time sekarang
@@ -810,7 +811,7 @@ export const createReservationWithOrder = async (req, res) => {
         payment.payment_code = partnerReferenceNo;
         payment.transaction_id = btnResponse.referenceNo;
         payment.method_type = 'BTN';
-        payment.expiry_time = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        payment.expiry_time = getBtnQrisExpiryTime();
         payment.raw_response = btnResponse;
         await payment.save();
 

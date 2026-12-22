@@ -122,11 +122,12 @@ request pertama.
 
 Customer display menyimpan dan menampilkan QR sampai 24 jam, atau sampai
 pembayaran berhasil. State display saat ini berada di memori backend, sehingga
-restart backend akan menghapus QR yang sedang ditampilkan. Retensi tampilan ini
-tidak memperpanjang masa berlaku transaksi di BTN. Integrasi QR MPM saat ini
-tidak mengirim parameter masa berlaku; masa berlaku pembayaran harus
-dikonfirmasi dan didukung oleh spesifikasi BTN sebelum dapat diatur menjadi
-24 jam.
+restart backend akan menghapus QR yang sedang ditampilkan. Sistem Baraja juga
+menyimpan masa berlaku pembayaran BTN QRIS selama 24 jam; setelah itu monitor
+lokal memproses pembayaran sebagai kedaluwarsa. Request QR MPM mengirim
+`validityPeriod` sebagai waktu kedaluwarsa GMT+7, dengan durasi yang diatur oleh
+`BTN_QR_VALIDITY_MINUTES` (default 1440 menit/24 jam). Atur nilai `15` atau `30`
+untuk production sesuai kesepakatan dengan BTN.
 
 ### Halaman simulasi order dan callback
 

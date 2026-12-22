@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveQrisGateway } from '../utils/payment.utils.js';
+import { isBtnQrisMethodType, resolveQrisGateway } from '../utils/payment.utils.js';
+
+test('recognizes BTN QRIS method types regardless of letter casing', () => {
+  for (const methodType of ['btn', 'BTN', 'Bsi', 'bjb', 'Mandiri', 'QRIS']) {
+    assert.equal(isBtnQrisMethodType(methodType), true);
+  }
+  assert.equal(isBtnQrisMethodType('midtrans'), false);
+  assert.equal(isBtnQrisMethodType(undefined), false);
+});
 
 test('respects an explicitly requested BTN QRIS gateway', () => {
   assert.equal(resolveQrisGateway('btn', 'midtrans', {

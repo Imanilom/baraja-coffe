@@ -1,5 +1,9 @@
 // utils/payment.utils.js
 const normalizeIdentifier = (value) => String(value || '').trim().toLowerCase();
+const BTN_QRIS_METHOD_TYPES = new Set(['btn', 'bsi', 'bjb', 'mandiri', 'qris']);
+
+export const isBtnQrisMethodType = (methodType) =>
+  BTN_QRIS_METHOD_TYPES.has(normalizeIdentifier(methodType));
 
 const normalizePaymentMethodEnum = (rawMethod) => {
   const clean = String(rawMethod || '').trim();

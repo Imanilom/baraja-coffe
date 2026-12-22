@@ -46,9 +46,9 @@ class BtnQrisService {
     return error;
   }
 
-  // Helper to generate ISO 8601 Timestamp with GMT+7
-  getTimestamp() {
-    const now = new Date();
+  // Helper to generate ISO 8601 Timestamp with GMT+7 and an optional minute offset
+  getTimestamp(offsetMinutes = 0) {
+    const now = new Date(Date.now() + offsetMinutes * 60 * 1000);
     // Offset in milliseconds for GMT+7
     const offsetMs = 7 * 60 * 60 * 1000;
     const localNow = new Date(now.getTime() + offsetMs);
@@ -133,6 +133,11 @@ class BtnQrisService {
   async generateQR(partnerReferenceNo, amount, terminalId = process.env.BTN_TERMINAL_ID || '0000000000000000') {
     const token = await this.getAccessToken();
     const timestamp = this.getTimestamp();
+    const configuredValidityMinutes = Number(process.env.BTN_QR_VALIDITY_MINUTES);
+    const validityMinutes = Number.isInteger(configuredValidityMinutes) && configuredValidityMinutes > 0
+      ? configuredValidityMinutes
+      : 1440;
+    const validityPeriod = this.getTimestamp(validityMinutes);
     const endpoint = '/snap/v1/qr/qr-mpm-generate';
     const externalId = this.generateExternalId();
 
@@ -144,6 +149,7 @@ class BtnQrisService {
       },
       merchantId: process.env.BTN_MERCHANT_ID || '000000000000000', // max 15 chars
       terminalId: terminalId.substring(0, 16).padStart(16, '0'), // 16 chars
+      validityPeriod,
       additionalInfo: {
         type_qris: "D" // D = Dinamis
       }
