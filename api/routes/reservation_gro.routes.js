@@ -16,6 +16,34 @@ import {
 } from '../controllers/openBill.controller.js';
 
 const router = express.Router();
+const publicReservationRequests = new Map();
+
+const publicReservationRateLimit = (req, res, next) => {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const requestLimit = 5;
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  const recentRequests = (publicReservationRequests.get(clientIp) || [])
+    .filter(timestamp => now - timestamp < windowMs);
+
+  if (recentRequests.length >= requestLimit) {
+    return res.status(429).json({
+      success: false,
+      message: 'Terlalu banyak permintaan reservasi. Silakan coba kembali beberapa saat lagi.'
+    });
+  }
+
+  recentRequests.push(now);
+  publicReservationRequests.set(clientIp, recentRequests);
+  if (publicReservationRequests.size > 1000) {
+    for (const [ip, timestamps] of publicReservationRequests.entries()) {
+      if (timestamps.every(timestamp => now - timestamp >= windowMs)) {
+        publicReservationRequests.delete(ip);
+      }
+    }
+  }
+  next();
+};
 
 // ✅ Open bills nested under reservations-gro
 router.route('/open-bills')
@@ -44,6 +72,15 @@ router.get('/open-bills/:id/custom-amount/:customAmountId', getCustomAmountFromO
 // Reservation routes
 router.post('/', reservationController.createReservation);
 router.post('/with-order', reservationController.createReservationWithOrder);
+router.post(
+  '/public/with-order',
+  publicReservationRateLimit,
+  (req, res, next) => {
+    req.isPublicReservation = true;
+    next();
+  },
+  reservationController.createReservationWithOrder
+);
 router.get('/', reservationController.getReservations);
 router.get('/availability', reservationController.checkAvailability);
 router.get('/:id', reservationController.getReservationById);

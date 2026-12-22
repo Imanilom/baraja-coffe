@@ -27,6 +27,12 @@ export default defineConfig({
           'ngrok-skip-browser-warning': 'true'
         }
       },
+      '/socket.io': {
+        target: 'https://app.barajacoffee.site',
+        changeOrigin: true,
+        secure: false,
+        ws: true
+      },
     },
   },
   plugins: [react()],

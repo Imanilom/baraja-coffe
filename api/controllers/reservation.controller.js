@@ -8,6 +8,9 @@ import { Order } from '../models/order.model.js';
 import { createMidtransSnapTransaction } from '../validators/order.validator.js';
 import { LockUtil } from '../utils/lock.util.js';
 import { MenuItem } from '../models/MenuItem.model.js';
+import btnQrisService from '../services/btnQris.service.js';
+import { normalizeBtnPartnerReferenceNo } from '../utils/btnQrisReference.js';
+import { calculatePublicReservationPayment } from '../utils/publicReservationPayment.js';
 
 // Helper untuk get WIB time sekarang
 const getWIBNow = () => {
@@ -69,7 +72,7 @@ const createReservationWithOrderSchema = Joi.object({
   total_amount: Joi.number().min(0).optional(),
   payment_type: Joi.string().valid('full', 'partial', 'none').default('partial'),
   down_payment_amount: Joi.number().min(0).optional(),
-  payment_method: Joi.string().valid('E-Wallet', 'Bank Transfer', 'Credit Card', 'Cash', 'None').default('E-Wallet'),
+  payment_method: Joi.string().valid('E-Wallet', 'Bank Transfer', 'Credit Card', 'Cash', 'None', 'BTN_QRIS').default('E-Wallet'),
   require_dp: Joi.boolean().default(true)
 });
 
@@ -135,7 +138,7 @@ export const createReservation = async (req, res) => {
     }
 
     // Gunakan lock untuk mencegah race condition
-    const result = await LockUtil.withReservationLock(value, async () => {
+    const result = await LockUtil.withAreaLock(value.area_id, async () => {
       const session = await mongoose.startSession();
       session.startTransaction();
 
@@ -289,6 +292,7 @@ export const createReservation = async (req, res) => {
 // Create reservation with order dengan LOCK COMPREHENSIVE
 export const createReservationWithOrder = async (req, res) => {
   try {
+    const isPublicReservation = req.isPublicReservation === true;
     console.log('📝 Creating reservation with order data:', req.body);
 
     // Pre-process data sebelum validation
@@ -336,8 +340,44 @@ export const createReservationWithOrder = async (req, res) => {
       });
     }
 
+    if (isPublicReservation && (value.payment_method !== 'BTN_QRIS' || !value.require_dp)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Public reservations require a BTN QRIS down payment'
+      });
+    }
+    if (!isPublicReservation && value.payment_method === 'BTN_QRIS') {
+      return res.status(400).json({
+        success: false,
+        message: 'BTN QRIS is only available through the public reservation payment flow'
+      });
+    }
+    if (isPublicReservation) {
+      const reservationDateKey = new Date(value.reservation_date).toISOString().slice(0, 10);
+      const todayWib = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date());
+      const currentTimeWib = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23'
+      }).format(new Date());
+
+      if (reservationDateKey < todayWib ||
+        (reservationDateKey === todayWib && value.reservation_time <= currentTimeWib)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Pilih tanggal dan waktu reservasi yang masih akan datang.'
+        });
+      }
+    }
+
     // Gunakan lock comprehensive untuk seluruh proses reservation dengan order
-    const result = await LockUtil.withReservationLock(value, async () => {
+    const result = await LockUtil.withAreaLock(value.area_id, async () => {
       const session = await mongoose.startSession();
       let transactionCommitted = false;
 
@@ -477,25 +517,32 @@ export const createReservationWithOrder = async (req, res) => {
         let paymentRecord = null;
         let midtransResponse = null;
 
-        // Create order if there are order items
-        if (order_items && order_items.length > 0) {
+        // Create a payment order for public bookings even when no food was selected.
+        if ((order_items && order_items.length > 0) || isPublicReservation) {
           // Generate order ID yang aman
           const orderSequence = await getNextOrderSequence(session);
           const orderId = `ORD-${reservation.reservation_code}-${orderSequence.toString().padStart(3, '0')}`;
 
           // Fetch menu items info from DB to ensure prices are correct
-          const menuItemIds = order_items.map(item => item.menuItem);
+          const reservationItems = order_items || [];
+          const menuItemIds = reservationItems.map(item => item.menuItem);
           const menuItemsDocs = await MenuItem.find({ _id: { $in: menuItemIds } }).session(session);
           const menuItemsMap = new Map(menuItemsDocs.map(doc => [doc._id.toString(), doc]));
 
           // Prepare order items with BACKEND CALCULATED subtotal
-          const formattedOrderItems = order_items.map(item => {
+          const formattedOrderItems = reservationItems.map(item => {
             const menuItemDoc = menuItemsMap.get(item.menuItem.toString());
 
             // Fallback price if not found (shouldn't happen due to previous checks usually, but safe)
             // or maybe throw error if strict
             if (!menuItemDoc) {
               throw new Error(`Menu item not found: ${item.menuItem}`);
+            }
+            if (isPublicReservation && !menuItemDoc.isActive) {
+              throw new Error(`Menu item is not available: ${item.menuItem}`);
+            }
+            if (isPublicReservation && !['makanan', 'dessert', 'snack', 'instan'].includes(menuItemDoc.mainCategory)) {
+              throw new Error(`Only food items can be ordered with a public reservation: ${item.menuItem}`);
             }
 
             const realPrice = menuItemDoc.price || 0;
@@ -526,13 +573,16 @@ export const createReservationWithOrder = async (req, res) => {
           });
 
           // Calculate totals
-          const orderTotal = order_items.reduce((sum, item) => sum + item.subtotal, 0);
+          const orderTotal = formattedOrderItems.reduce((sum, item) => sum + item.subtotal, 0);
 
           // Calculate tax (10% of order total)
-          const taxAmount = Math.round(orderTotal * 0.10);
+          const publicPayment = isPublicReservation
+            ? calculatePublicReservationPayment(orderTotal)
+            : null;
+          const taxAmount = publicPayment?.taxAmount ?? Math.round(orderTotal * 0.10);
 
           // Grand total = items + tax (NOT + DP!)
-          const grandTotal = orderTotal + taxAmount;
+          const grandTotal = publicPayment?.grandTotal ?? orderTotal + taxAmount;
 
           // TENTUKAN APAKAH PERLU DP ATAU TIDAK
           let dpAmount = 0;
@@ -540,18 +590,30 @@ export const createReservationWithOrder = async (req, res) => {
           let customAmountItems = [];
 
           if (require_dp) {
-            // DP bisa dari input user atau default 30% dari grand total
-            dpAmount = down_payment_amount || Math.round(grandTotal * 0.30);
+            dpAmount = publicPayment
+              ? publicPayment.downPaymentAmount
+              : down_payment_amount || Math.round(grandTotal * 0.30);
             remainingAmount = grandTotal - dpAmount;
 
-            customAmountItems = [{
-              amount: dpAmount,
-              name: 'Down Payment (30%)',
-              description: `DP untuk reservasi ${reservation.reservation_code}`,
-              dineType: 'Dine-In',
-              appliedAt: getWIBNow(),
-              discountApplied: 0
-            }];
+            if (publicPayment && publicPayment.foodTotal === 0) {
+              customAmountItems = [{
+                amount: publicPayment.grandTotal,
+                name: 'Biaya Reservasi',
+                description: `Biaya reservasi ${reservation.reservation_code}`,
+                dineType: 'Dine-In',
+                appliedAt: getWIBNow(),
+                discountApplied: 0
+              }];
+            } else if (!isPublicReservation) {
+              customAmountItems = [{
+                amount: dpAmount,
+                name: 'Down Payment (30%)',
+                description: `DP untuk reservasi ${reservation.reservation_code}`,
+                dineType: 'Dine-In',
+                appliedAt: getWIBNow(),
+                discountApplied: 0
+              }];
+            }
           }
 
           // Create order
@@ -561,14 +623,18 @@ export const createReservationWithOrder = async (req, res) => {
             items: formattedOrderItems,
             customAmountItems: customAmountItems,
             status: require_dp ? 'Pending' : 'Reserved',
-            paymentMethod: payment_method || (require_dp ? 'E-Wallet' : 'Cash'),
+            paymentMethod: isPublicReservation
+              ? 'QRIS'
+              : payment_method || (require_dp ? 'E-Wallet' : 'Cash'),
             orderType: 'Reservation',
             tableNumber: tables.map(t => t.table_number).join(', '),
             type: 'Indoor',
-            outlet: '67cbc9560f025d897d69f889',
+            outlet: isPublicReservation ? area.outlet_id : '67cbc9560f025d897d69f889',
             totalBeforeDiscount: orderTotal,
             totalAfterDiscount: orderTotal,
-            totalCustomAmount: dpAmount,
+            totalCustomAmount: publicPayment && publicPayment.foodTotal === 0
+              ? publicPayment.grandTotal
+              : isPublicReservation ? 0 : dpAmount,
             grandTotal: grandTotal,  // ✅ FIX: items + tax, NOT + DP
             source: 'Web',
             reservation: reservation._id,
@@ -612,7 +678,7 @@ export const createReservationWithOrder = async (req, res) => {
             paymentRecord = new Payment({
               order_id: order.order_id,
               payment_code: paymentCode,
-              method: payment_method || 'E-Wallet',
+              method: isPublicReservation ? 'BTN_QRIS' : payment_method || 'E-Wallet',
               status: 'pending',
               paymentType: 'Down Payment',
               amount: dpAmount,
@@ -625,8 +691,8 @@ export const createReservationWithOrder = async (req, res) => {
             await paymentRecord.save({ session });
             console.log('✅ Payment record created with LOCK:', paymentRecord.payment_code);
 
-            // Create Midtrans transaction HANYA JIKA PERLU DP
-            try {
+            // Public reservation QR is created after the database transaction commits.
+            if (!isPublicReservation) try {
               console.log('🔄 Creating Midtrans transaction for DP with LOCK...');
 
               const customerData = {
@@ -704,7 +770,7 @@ export const createReservationWithOrder = async (req, res) => {
           paymentRecord,
           midtransResponse,
           require_dp,
-          down_payment_amount,
+          down_payment_amount: dpAmount,
           total_amount,
           payment_method
         };
@@ -723,6 +789,67 @@ export const createReservationWithOrder = async (req, res) => {
         console.log(`🔄 Reservation with order lock retry ${retryCount}/${maxRetries}`);
       }
     });
+
+    if (isPublicReservation && result.order && result.paymentRecord) {
+      try {
+        const partnerReferenceNo = normalizeBtnPartnerReferenceNo(result.order.order_id);
+        const btnResponse = await btnQrisService.generateQR(
+          partnerReferenceNo,
+          result.paymentRecord.amount
+        );
+        if (!btnResponse?.responseCode?.startsWith('200') || !btnResponse.qrContent) {
+          throw new Error(btnResponse?.responseMessage || 'BTN did not return a valid QR code');
+        }
+
+        const payment = await Payment.findById(result.paymentRecord._id);
+        const order = await Order.findById(result.order._id);
+        if (!payment || !order) {
+          throw new Error('Reservation payment record could not be loaded after QR generation');
+        }
+
+        payment.payment_code = partnerReferenceNo;
+        payment.transaction_id = btnResponse.referenceNo;
+        payment.method_type = 'BTN';
+        payment.expiry_time = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        payment.raw_response = btnResponse;
+        await payment.save();
+
+        order.paymentStatus = 'Pending';
+        order.paymentMethod = 'QRIS';
+        order.payment_ids = [...new Set([
+          ...(order.payment_ids || []).map(id => id.toString()),
+          payment._id.toString()
+        ])];
+        order.payments.push({
+          paymentMethod: 'QRIS',
+          amount: payment.amount,
+          status: 'pending',
+          paymentDetails: {
+            qrCode: btnResponse.qrContent,
+            transactionId: btnResponse.referenceNo
+          }
+        });
+        await order.save();
+
+        result.btnQr = {
+          qrString: btnResponse.qrContent,
+          referenceNo: btnResponse.referenceNo,
+          amount: payment.amount
+        };
+        result.paymentRecord = payment;
+      } catch (error) {
+        console.error('BTN QRIS reservation payment creation failed after reservation save:', error);
+        return res.status(502).json({
+          success: false,
+          error: 'BTN QRIS payment request failed',
+          message: 'Reservasi dan order sudah tersimpan. Jangan kirim ulang; hubungi outlet untuk memeriksa status pembayaran.',
+          reservationCode: result.reservation.reservation_code,
+          orderId: result.order.order_id,
+          retrySuggested: false,
+          errorType: 'PAYMENT_GATEWAY_FAILURE'
+        });
+      }
+    }
 
     // Populate data for response (di luar session dan lock)
     const populatedReservation = await Reservation.findById(result.reservation._id)
@@ -774,8 +901,10 @@ export const createReservationWithOrder = async (req, res) => {
         status: result.order.status,
         grandTotal: result.order.grandTotal,
         down_payment_required: result.require_dp,
-        down_payment_amount: result.require_dp ? (result.down_payment_amount || Math.round(result.total_amount * 0.30)) : 0,
-        payment_method: result.payment_method || (result.require_dp ? 'E-Wallet' : 'Cash')
+        down_payment_amount: result.require_dp ? (result.down_payment_amount || 0) : 0,
+        payment_method: isPublicReservation
+          ? 'BTN_QRIS'
+          : result.payment_method || (result.require_dp ? 'E-Wallet' : 'Cash')
       };
 
       // Add payment record info hanya jika ada DP
@@ -790,8 +919,16 @@ export const createReservationWithOrder = async (req, res) => {
         };
       }
 
+      if (result.btnQr) {
+        responseData.data.payment = {
+          ...result.btnQr,
+          status: 'waiting_payment',
+          provider: 'BTN_QRIS'
+        };
+      }
+
       // Add Midtrans response hanya jika perlu DP dan berhasil
-      if (result.require_dp && result.midtransResponse && result.midtransResponse.token) {
+      if (!isPublicReservation && result.require_dp && result.midtransResponse && result.midtransResponse.token) {
         responseData.data.payment = {
           token: result.midtransResponse.token,
           redirect_url: result.midtransResponse.redirect_url,
@@ -813,6 +950,9 @@ export const createReservationWithOrder = async (req, res) => {
     let errorMessage = 'Error creating reservation';
 
     if (error.message.includes('Area not found') || error.message.includes('tables not found')) {
+      statusCode = 400;
+      errorMessage = error.message;
+    } else if (error.message.includes('Menu item')) {
       statusCode = 400;
       errorMessage = error.message;
     } else if (error.message.includes('already reserved')) {

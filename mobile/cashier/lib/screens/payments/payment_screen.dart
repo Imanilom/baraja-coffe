@@ -533,18 +533,28 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   }) async {
     String? qrisString;
     num? qrisAmount;
+    String qrisProvider = 'QRIS';
+    String? qrisReferenceNo;
     final payments = responseData['payments'] as List<dynamic>?;
     if (payments != null) {
       for (var p in payments) {
         if (p['method'] == 'QRIS' || p['method'] == 'BTN_QRIS') {
+          final provider =
+              (p['provider'] ?? p['gateway'] ?? p['method'])
+                  .toString()
+                  .toUpperCase();
+          qrisProvider = provider.contains('BTN') ? 'BTN_QRIS' : 'QRIS';
           final amount = p['amount'];
           qrisAmount =
               amount is num ? amount : num.tryParse(amount?.toString() ?? '');
+          final rawResponse = p['raw_response'];
           qrisString =
               p['qr_string'] ??
-              (p['raw_response'] != null
-                  ? p['raw_response']['qrContent']
-                  : null);
+              (rawResponse is Map ? rawResponse['qrContent'] : null);
+          qrisReferenceNo =
+              p['referenceNo'] ??
+              p['reference_no'] ??
+              (rawResponse is Map ? rawResponse['referenceNo'] : null);
           if (qrisString != null) break;
         }
       }
@@ -554,14 +564,22 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final payment = responseData['payment'];
       if (payment != null &&
           (payment['method'] == 'QRIS' || payment['method'] == 'BTN_QRIS')) {
+        final provider =
+            (payment['provider'] ?? payment['gateway'] ?? payment['method'])
+                .toString()
+                .toUpperCase();
+        qrisProvider = provider.contains('BTN') ? 'BTN_QRIS' : 'QRIS';
         final amount = payment['amount'];
         qrisAmount =
             amount is num ? amount : num.tryParse(amount?.toString() ?? '');
+        final rawResponse = payment['raw_response'];
         qrisString =
             payment['qr_string'] ??
-            (payment['raw_response'] != null
-                ? payment['raw_response']['qrContent']
-                : null);
+            (rawResponse is Map ? rawResponse['qrContent'] : null);
+        qrisReferenceNo =
+            payment['referenceNo'] ??
+            payment['reference_no'] ??
+            (rawResponse is Map ? rawResponse['referenceNo'] : null);
       }
     }
 
@@ -577,6 +595,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           qrString: qrisString,
           amount: qrisAmount ?? finalOrder.grandTotal,
           orderId: orderId,
+          provider: qrisProvider,
+          referenceNo: qrisReferenceNo?.toString(),
         );
         if (!displayed) {
           debugPrint('Customer display gagal menampilkan QRIS.');

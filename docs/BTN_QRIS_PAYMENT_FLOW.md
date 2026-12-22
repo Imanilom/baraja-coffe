@@ -118,6 +118,16 @@ dipakai untuk query status. Jangan mengirim ulang charge setelah timeout atau
 error BTN sebelum memeriksa status transaksi, karena BTN mungkin telah menerima
 request pertama.
 
+### Masa tampil QR dan masa berlaku pembayaran
+
+Customer display menyimpan dan menampilkan QR sampai 24 jam, atau sampai
+pembayaran berhasil. State display saat ini berada di memori backend, sehingga
+restart backend akan menghapus QR yang sedang ditampilkan. Retensi tampilan ini
+tidak memperpanjang masa berlaku transaksi di BTN. Integrasi QR MPM saat ini
+tidak mengirim parameter masa berlaku; masa berlaku pembayaran harus
+dikonfirmasi dan didukung oleh spesifikasi BTN sebelum dapat diatur menjadi
+24 jam.
+
 ### Halaman simulasi order dan callback
 
 `test-btn-qris.html` membuat order App uji melalui

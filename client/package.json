@@ -46,6 +46,7 @@
     "recharts": "^2.15.3",
     "redux-persist": "^6.0.0",
     "slick-carousel": "^1.8.1",
+    "socket.io-client": "^4.8.4",
     "swiper": "^12.1.0",
     "xlsx": "^0.18.5"
   },

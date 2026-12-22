@@ -240,6 +240,8 @@ const PaymentMethodSales = () => {
         }));
     }, [reportData]);
 
+    const moneyInBySource = reportData?.moneyInBySource || [];
+
     const paginatedData = useMemo(() => {
         const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
         return paymentMethodData.slice(startIndex, startIndex + ITEMS_PER_PAGE);
@@ -269,7 +271,8 @@ const PaymentMethodSales = () => {
 
 
     const exportToExcel = async () => {
-        if (paymentMethodData.length === 0) {
+        const hasMoneyIn = moneyInBySource.some(item => item.amount > 0);
+        if (paymentMethodData.length === 0 && !hasMoneyIn) {
             alert("Tidak ada data untuk diekspor");
             return;
         }
@@ -285,6 +288,7 @@ const PaymentMethodSales = () => {
 
             await exportPaymentMethodExcel({
                 data: paymentMethodData,
+                moneyInBySource,
                 grandTotal,
                 summary: reportData?.summary,
                 includeTax,
@@ -476,6 +480,35 @@ const PaymentMethodSales = () => {
                         </div>
                     </div>
                 )}
+
+                <div className="overflow-x-auto rounded-xl shadow-sm border border-gray-100 bg-white mb-4">
+                    <div className="px-5 py-4 border-b border-gray-100">
+                        <h2 className="font-bold text-gray-800">Uang Masuk per Sumber</h2>
+                        <p className="text-xs text-gray-500 mt-1">
+                            Dikelompokkan berdasarkan tanggal pembayaran diterima (paidAt/settlement), termasuk DP dan pelunasan reservasi.
+                        </p>
+                    </div>
+                    <table className="min-w-full table-auto">
+                        <thead>
+                            <tr className="bg-gray-50/50 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider border-b border-gray-100">
+                                <th className="px-5 py-3">Sumber</th>
+                                <th className="px-5 py-3 text-right">Pembayaran</th>
+                                <th className="px-5 py-3 text-right">Order</th>
+                                <th className="px-5 py-3 text-right">Jumlah Diterima</th>
+                            </tr>
+                        </thead>
+                        <tbody className="text-sm">
+                            {moneyInBySource.map((item) => (
+                                <tr key={item.source} className="border-b border-gray-50 last:border-0">
+                                    <td className="px-5 py-3 font-bold text-gray-700">{item.label}</td>
+                                    <td className="px-5 py-3 text-right text-gray-500">{item.paymentCount.toLocaleString('id-ID')}</td>
+                                    <td className="px-5 py-3 text-right text-gray-500">{item.orderCount.toLocaleString('id-ID')}</td>
+                                    <td className="px-5 py-3 text-right font-black text-gray-900">{formatCurrency(item.amount)}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
 
                 <div className="overflow-x-auto rounded-xl shadow-sm border border-gray-100 bg-white">
                     <table className="min-w-full table-auto">

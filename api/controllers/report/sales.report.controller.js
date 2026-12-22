@@ -226,10 +226,123 @@ class DailyProfitController {
         }
       ];
 
-      const [summaryResult, paymentBreakdown, orderTypeBreakdown] = await Promise.all([
+      const receivedAtRange = {};
+      if (startDate) {
+        receivedAtRange.$gte = new Date(`${startDate}T00:00:00.000+07:00`);
+      }
+      if (endDate) {
+        receivedAtRange.$lte = new Date(`${endDate}T23:59:59.999+07:00`);
+      }
+
+      const paymentSourceBreakdownPipeline = [
+        {
+          $addFields: {
+            receivedAt: {
+              $ifNull: [
+                '$paidAt',
+                {
+                  $convert: {
+                    input: '$settlement_time',
+                    to: 'date',
+                    onError: null,
+                    onNull: null
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          $match: {
+            status: { $in: ['settlement', 'capture', 'paid', 'partial'] },
+            isAdjustment: { $ne: true },
+            ...(Object.keys(receivedAtRange).length > 0 && { receivedAt: receivedAtRange }),
+            ...(paymentMethod && {
+              method_type: { $in: paymentMethod.split(',') }
+            })
+          }
+        },
+        {
+          $lookup: {
+            from: Order.collection.name,
+            localField: 'order_id',
+            foreignField: 'order_id',
+            as: 'order'
+          }
+        },
+        {
+          $unwind: {
+            path: '$order',
+            preserveNullAndEmptyArrays: true
+          }
+        },
+        ...(filter.outlet ? [{ $match: { 'order.outlet': filter.outlet } }] : []),
+        {
+          $addFields: {
+            sourceCategory: {
+              $switch: {
+                branches: [
+                  {
+                    case: {
+                      $or: [
+                        { $eq: ['$order.orderType', 'Reservation'] },
+                        { $ne: [{ $ifNull: ['$order.reservation', null] }, null] },
+                        { $ne: [{ $ifNull: ['$order.originalReservationId', null] }, null] }
+                      ]
+                    },
+                    then: 'reservation'
+                  },
+                  {
+                    case: { $eq: ['$order.source', 'Cashier'] },
+                    then: 'cashier'
+                  },
+                  {
+                    case: {
+                      $or: [
+                        { $in: ['$order.source', ['Waiter', 'Gro']] },
+                        { $eq: ['$order.orderType', 'Dine-In'] },
+                        { $ne: [{ $ifNull: ['$order.tableNumber', ''] }, ''] }
+                      ]
+                    },
+                    then: 'table'
+                  }
+                ],
+                default: 'other'
+              }
+            }
+          }
+        },
+        {
+          $group: {
+            _id: '$sourceCategory',
+            amount: { $sum: { $ifNull: ['$amount', 0] } },
+            paymentCount: { $sum: 1 },
+            orderIds: { $addToSet: { $ifNull: ['$order.order_id', null] } }
+          }
+        },
+        {
+          $project: {
+            _id: 1,
+            amount: 1,
+            paymentCount: 1,
+            orderCount: {
+              $size: {
+                $filter: {
+                  input: '$orderIds',
+                  as: 'orderId',
+                  cond: { $ne: ['$$orderId', null] }
+                }
+              }
+            }
+          }
+        }
+      ];
+
+      const [summaryResult, paymentBreakdown, orderTypeBreakdown, paymentSourceBreakdown] = await Promise.all([
         Order.aggregate(summaryPipeline),
         Order.aggregate(paymentBreakdownPipeline),
-        Order.aggregate(orderTypeBreakdownPipeline)
+        Order.aggregate(orderTypeBreakdownPipeline),
+        Payment.aggregate(paymentSourceBreakdownPipeline)
       ]);
 
       const summary = summaryResult[0] || {
@@ -261,6 +374,23 @@ class DailyProfitController {
         percentage: totalOrdersForType > 0 ? ((item.count / totalOrdersForType) * 100).toFixed(1) : '0.0'
       }));
 
+      const paymentSourceMap = new Map(paymentSourceBreakdown.map(item => [item._id, item]));
+      const moneyInBySource = [
+        { source: 'reservation', label: 'Reservasi' },
+        { source: 'cashier', label: 'Kasir' },
+        { source: 'table', label: 'Pembelian dari Meja' },
+        { source: 'other', label: 'Lainnya' }
+      ].map(({ source, label }) => {
+        const totals = paymentSourceMap.get(source);
+        return {
+          source,
+          label,
+          amount: totals?.amount || 0,
+          paymentCount: totals?.paymentCount || 0,
+          orderCount: totals?.orderCount || 0
+        };
+      });
+
       res.status(200).json({
         success: true,
         data: {
@@ -274,7 +404,8 @@ class DailyProfitController {
             totalItems: summary.totalItems // ✅ Sekarang berdasarkan quantity
           },
           paymentMethodBreakdown: paymentMethodData,
-          orderTypeBreakdown: orderTypeData
+          orderTypeBreakdown: orderTypeData,
+          moneyInBySource
         }
       });
     } catch (error) {

@@ -37,6 +37,8 @@ class CustomerDisplayService {
     required String qrString,
     required num amount,
     required String orderId,
+    String provider = 'QRIS',
+    String? referenceNo,
   }) async {
     try {
       final response = await _dio.post(
@@ -46,6 +48,8 @@ class CustomerDisplayService {
           'qrString': qrString,
           'amount': amount,
           'orderId': orderId,
+          'provider': provider,
+          'referenceNo': referenceNo,
         },
       );
       return response.data['success'] == true;

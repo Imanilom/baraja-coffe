@@ -13,6 +13,9 @@ const SignUp = lazy(() => import("./pages/SignUp"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Download = lazy(() => import("./components/download"));
 const PublicReceipt = lazy(() => import("./pages/public/PublicReceipt"));
+const PublicReservation = lazy(() => import("./pages/public/PublicReservation"));
+const CustomerDisplay = lazy(() => import("./pages/customer_display/WebCustomerDisplay"));
+const CustomerDisplayDevicePicker = lazy(() => import("./pages/customer_display/CustomerDisplayDevicePicker"));
 const AdminLayout = lazy(() => import("./pages/admin/index"));
 const Example = lazy(() => import("./pages/example"));
 
@@ -198,6 +201,9 @@ export default function App() {
               <Route path="/download" element={<Download />} />
               <Route path="/receipt/:orderId" element={<PublicReceipt />} />
               <Route path="/receipt" element={<PublicReceipt />} />
+              <Route path="/reservasi" element={<PublicReservation />} />
+              <Route path="/customer-display" element={<CustomerDisplayDevicePicker />} />
+              <Route path="/customer-display/:deviceId" element={<CustomerDisplay />} />
               <Route path="/settings" element={<Navigate to="/admin/settings" replace />} />
 
               {/* Halaman Admin dengan Sidebar */}

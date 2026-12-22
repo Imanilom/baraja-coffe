@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { Order } from '../models/order.model.js';
 import Payment from '../models/Payment.model.js';
+import Reservation from '../models/Reservation.model.js';
 import btnQrisService from '../services/btnQris.service.js';
 import { generateBtnQris, queryBtnPayment } from '../controllers/btnPayment.controller.js';
 import { validateAndNormalizePaymentDetails } from '../utils/payment.utils.js';
@@ -120,6 +121,39 @@ try {
   assert.equal(settledOrderAfter.paymentStatus, 'Settlement');
   assert.equal(settledOrderAfter.status, 'Completed');
   assert.equal(settledOrderAfter.payments[0].status, 'completed');
+
+  const reservationId = new mongoose.Types.ObjectId();
+  await Reservation.collection.insertOne({
+    _id: reservationId,
+    status: 'pending'
+  });
+  const reservationOrderId = 'BTN-RESERVATION-QUERY';
+  const reservationOrder = await Order.create({
+    order_id: reservationOrderId,
+    user: 'Test Guest',
+    status: 'Pending',
+    payments: [{ paymentMethod: 'QRIS', amount: 100, status: 'pending' }],
+    orderType: 'Reservation',
+    grandTotal: 100,
+    totalBeforeDiscount: 100,
+    totalAfterDiscount: 100,
+    source: 'Web',
+    paymentMethod: 'QRIS',
+    reservation: reservationId
+  });
+  const reservationPayment = await createBtnPayment(
+    reservationOrderId,
+    'BTNRESERVATIONQUERY',
+    'BTN-REF-RESERVATION'
+  );
+  const reservationQueryResponse = makeResponse();
+  await queryBtnPayment({
+    body: { orderId: reservationOrderId, referenceNo: 'BTN-REF-RESERVATION' }
+  }, reservationQueryResponse);
+  assert.equal(reservationQueryResponse.statusCode, 200);
+  assert.equal((await Reservation.findById(reservationId)).status, 'confirmed');
+  assert.equal((await Payment.findById(reservationPayment._id)).status, 'settlement');
+  assert.equal((await Order.findById(reservationOrder._id)).paymentStatus, 'Settlement');
 
   const failedOrderId = 'BTN-QUERY-FAILED';
   const failedOrder = await createCashierOrder(failedOrderId);

@@ -8,6 +8,7 @@ import GoSendBooking from '../models/GoSendBooking.js';
 import { MenuItem } from '../models/MenuItem.model.js';
 import { LockUtil } from '../utils/lock.util.js';
 import { syncBtnPaymentStatus } from '../services/btnPaymentStatus.service.js';
+import { markCustomerDisplayPaid } from '../services/customerDisplayState.service.js';
 import TicketPurchase from '../models/TicketPurchase.model.js';
 import Event from '../models/Event.model.js';
 import fetch from 'node-fetch';
@@ -1163,6 +1164,12 @@ export const btnQrisWebhook = async (req, res) => {
       const ioInstance = io;
       if (ioInstance) {
         if (status === 'settlement') {
+          for (const displayState of markCustomerDisplayPaid(order.order_id)) {
+            ioInstance.to(`customer_display_${displayState.deviceId}`).emit('payment_success', {
+              order_id: order.order_id,
+              status: 'paid'
+            });
+          }
           const outletRoom = order.outlet?._id?.toString() || order.outlet?.toString();
           if (outletRoom) {
             ioInstance.to(outletRoom).emit('payment-success', {

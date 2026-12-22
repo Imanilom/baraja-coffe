@@ -46,6 +46,22 @@ const reservationSchema = new mongoose.Schema({
         required: true,
         min: 1
     },
+    guest_number: {
+        type: String,
+        default: ''
+    },
+    customer_name: {
+        type: String,
+        default: ''
+    },
+    customer_phone: {
+        type: String,
+        default: ''
+    },
+    customer_email: {
+        type: String,
+        default: ''
+    },
     order_id: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Order',

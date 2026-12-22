@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Payment from '../models/Payment.model.js';
 import { Order } from '../models/order.model.js';
+import Reservation from '../models/Reservation.model.js';
 
 const terminalStatuses = new Set([
   'settlement',
@@ -120,5 +121,20 @@ export async function syncBtnPaymentStatus(paymentId, transactionStatus, rawPayl
   }
 
   await order.save();
+  if (mappedStatus.payment === 'settlement' && order.orderType === 'Reservation' && order.reservation) {
+    await Reservation.updateOne(
+      { _id: order.reservation, status: 'pending' },
+      {
+        $set: {
+          status: 'confirmed',
+          confirm_by: {
+            employee_id: null,
+            employee_name: 'System (BTN QRIS)',
+            confirmed_at: new Date()
+          }
+        }
+      }
+    );
+  }
   return { payment, order };
 }

@@ -3,6 +3,7 @@ import { saveAs } from "file-saver";
 
 export const exportPaymentMethodExcel = async ({
     data,
+    moneyInBySource = [],
     grandTotal,
     summary,
     includeTax,
@@ -96,6 +97,44 @@ export const exportPaymentMethodExcel = async ({
 
         currentRow++;
     });
+
+    if (moneyInBySource.length > 0) {
+        currentRow += 2;
+        sheet.mergeCells(`A${currentRow}:D${currentRow}`);
+        const sourceTitle = sheet.getCell(`A${currentRow}`);
+        sourceTitle.value = "UANG MASUK PER SUMBER (TANGGAL PEMBAYARAN DITERIMA)";
+        sourceTitle.font = { bold: true, size: 14 };
+        currentRow++;
+
+        ["Sumber", "Jumlah Pembayaran", "Jumlah Order", "Jumlah Diterima"].forEach((value, index) => {
+            const cell = sheet.getCell(currentRow, index + 1);
+            cell.value = value;
+            cell.font = { bold: true };
+            cell.fill = {
+                type: "pattern",
+                pattern: "solid",
+                fgColor: { argb: "FFD9D9D9" }
+            };
+        });
+        currentRow++;
+
+        moneyInBySource.forEach(item => {
+            [
+                item.label || item.source || "Lainnya",
+                item.paymentCount || 0,
+                item.orderCount || 0,
+                item.amount || 0
+            ].forEach((value, index) => {
+                const cell = sheet.getCell(currentRow, index + 1);
+                cell.value = value;
+                if (index > 0) {
+                    cell.numFmt = "#,##0";
+                    cell.alignment = { horizontal: "right" };
+                }
+            });
+            currentRow++;
+        });
+    }
 
     // =====================
     // 5. GRAND TOTAL
